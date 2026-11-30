@@ -5,11 +5,13 @@
 //
 // Registers the `::media{file="/abs/path.png"}` assistant-message directive,
 // which shows a local image, video or audio file inline in chat, and a
-// content script that lets a long press save any chat image on a phone.
+// content script that lets a long press save any chat image on a phone, and
+// an overlay that adds a "Show image" toggle under rows where an agent read an image.
 import { useEffect, useState } from "react";
 import { definePluginApp, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
 import { mountSaveImage } from "./save-image";
+import { ReadImagePreviews } from "./read-image-previews";
 
 type Preview = { url: string; kind: "image" | "video" | "audio"; name: string };
 
@@ -80,4 +82,5 @@ function MediaDirective({
 export default definePluginApp((app) => {
   app.slots.messageDirective({ id: "media", component: MediaDirective });
   app.contentScripts.register({ id: "save-image", mount: mountSaveImage });
+  app.slots.experimental_appOverlay({ id: "read-image-previews", component: ReadImagePreviews });
 });

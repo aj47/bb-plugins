@@ -7,7 +7,8 @@
     "jsx": "react-jsx",
     "lib": [
       "ES2022",
-      "DOM"
+      "DOM",
+      "DOM.Iterable"
     ],
     "types": [
       "node"
@@ -24,6 +25,7 @@
     "server.ts",
     "app.tsx",
     "save-image.ts",
+    "read-image-previews.tsx",
     "components",
     "lib",
     "hooks"
