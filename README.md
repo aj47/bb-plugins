@@ -14,6 +14,7 @@ Plugins for [bb](https://getbb.app), the agentic IDE.
 | [handsfree](handsfree) | Realtime voice button next to the composer mic for hands-free, screen-off voice in the bb voice Android app. |
 | [kanban](kanban) | One board for all your work: cards with one-click actions that start threads, a `bb kanban` command for agents, and an optional agent that keeps cards in sync with threads. |
 | [read-aloud](read-aloud) | Read agent replies aloud, per thread or one message at a time, on desktop and in the bb voice Android app. |
+| [recent-threads](recent-threads) | A sidebar thread list grouped by recent activity, with the latest message and one-click next steps, so Cmd+1…9 jump to your most recent threads. |
 
 ## Install
 
@@ -30,6 +31,7 @@ bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin strea
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin suggested-next-steps
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin read-aloud
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin kanban
+bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin recent-threads
 ```
 
 Or clone the repository and install a local copy, which picks up edits as you make them:

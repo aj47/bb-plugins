@@ -42,6 +42,10 @@
     {
       "name": "kanban",
       "source": "./kanban"
+    },
+    {
+      "name": "recent-threads",
+      "source": "./recent-threads"
     }
   ]
 }
