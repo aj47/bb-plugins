@@ -18,6 +18,7 @@ import {
   experimental_useProviders as useProviders,
   experimental_useSidebarThreads as useSidebarThreads,
   experimental_useSidebarThreadSplit as useSidebarThreadSplit,
+  experimental_useThreadActions as useThreadActions,
   ThreadTitle,
   useSidebarThreadDraft,
   useSidebarThreadRowStatus,
@@ -540,6 +541,9 @@ function toActionTarget(thread: PluginSidebarThread): PluginThreadActionTarget {
   };
 }
 
+/** Buttons a row shows on hover, before its actions menu, as in bb's list. */
+const QUICK_ACTION_KEYS = ["bb--core/archive"] as const;
+
 function ThreadRow({
   row,
   isActive,
@@ -601,6 +605,8 @@ function ThreadRow({
     rowStatus,
   });
   const target = useMemo(() => toActionTarget(thread), [thread]);
+  // bb's own Archive action, with its confirmation and Undo toast.
+  const quickActions = useThreadActions(target, { keys: QUICK_ACTION_KEYS });
 
   return (
     <ThreadActionsContextMenu thread={target}>
@@ -667,14 +673,15 @@ function ThreadRow({
               </span>
             ) : null}
             {status.indicator !== "none" || status.rowStatus !== null ? (
-              <span className="flex size-4 shrink-0 items-center justify-center">
+              <span className="flex size-4 shrink-0 items-center justify-center group-hover/row:hidden group-focus-within/row:hidden">
                 <ThreadStatusGlyph indicator={status.indicator} rowStatus={status.rowStatus} size="compact" />
               </span>
             ) : null}
             <span
               className={cn(
                 "w-7 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground/60",
-                shortcut === null && "group-hover/row:invisible group-focus-within/row:invisible",
+                shortcut === null &&
+                  "group-hover/row:invisible group-hover/row:w-[46px] group-focus-within/row:invisible group-focus-within/row:w-[46px]",
               )}
             >
               {shortcut !== null ? (
@@ -711,25 +718,42 @@ function ThreadRow({
             ))}
           </div>
         ) : null}
-        <ThreadActionsMenu
-          thread={target}
-          side="right"
-          align="start"
-          trigger={(props) => (
-            <button
-              type="button"
-              aria-label={`Actions for ${thread.displayTitle}`}
-              {...props}
-              className={cn(
-                "absolute right-1 hidden size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-state-active hover:text-foreground",
-                compact ? "top-0.5" : "top-1",
-                "group-hover/row:flex group-focus-within/row:flex data-[state=open]:flex",
-              )}
-            >
-              <Icon name="MoreHorizontal" className="size-4" aria-hidden />
-            </button>
+        <div
+          className={cn(
+            "absolute right-1 hidden items-center gap-0.5",
+            compact ? "top-0.5" : "top-1",
+            "group-hover/row:flex group-focus-within/row:flex has-[[data-state=open]]:flex",
           )}
-        />
+        >
+          {quickActions.map(({ key, action }) => (
+            <button
+              key={key}
+              type="button"
+              aria-label={action.label}
+              title={action.label}
+              disabled={action.disabled}
+              onClick={() => void action.run()}
+              className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-state-active hover:text-foreground disabled:opacity-40"
+            >
+              <Icon name={action.icon} className="size-3.5" aria-hidden />
+            </button>
+          ))}
+          <ThreadActionsMenu
+            thread={target}
+            side="right"
+            align="start"
+            trigger={(props) => (
+              <button
+                type="button"
+                aria-label={`Actions for ${thread.displayTitle}`}
+                {...props}
+                className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-state-active hover:text-foreground data-[state=open]:bg-state-active"
+              >
+                <Icon name="MoreHorizontal" className="size-4" aria-hidden />
+              </button>
+            )}
+          />
+        </div>
       </div>
     </ThreadActionsContextMenu>
   );

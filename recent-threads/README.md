@@ -11,6 +11,7 @@ Threads are grouped by when they last did something: **Today**, **Yesterday**, *
 - Today shows two lines per thread: the title and the agent's latest message.
 - The three most recent idle threads in Today also show their suggested next steps (the `next-steps` block bb renders as buttons). Clicking one sends that line to the thread, the same as clicking it in the thread itself.
 - Older groups show one quieter line per thread.
+- Hovering a thread shows an archive button and its actions menu, as in bb's own list. Archive is bb's own action, with its confirmation for threads with sub-threads and its Undo.
 - This week, Earlier and Automations start closed. A closed group shows its count and the strongest status inside it, such as a failure or a question.
 
 Jump numbers follow what is on screen, so closed groups take no Cmd+1…9 numbers.
