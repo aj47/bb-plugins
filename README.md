@@ -4,9 +4,10 @@ Plugins for [bb](https://getbb.app), the agentic IDE.
 
 | Plugin | What it does |
 | --- | --- |
-| [fork-and-agents](fork-and-agents) | Fork a thread from any message, and see a thread's background tasks, subagents and child threads. |
+| [handoff](handoff) | Hand off from any message to a new thread on any agent, model or workspace, with a link back to that message. |
 | [media](media) | Show local images, videos and audio inline in chat with a `::media{file="..."}` directive, and long-press any chat image on a phone to save it. |
 | [open-in-chrome](open-in-chrome) | Open HTTP(S) links clicked in bb in Google Chrome instead of the in-app browser. |
+| [open-in-finder](open-in-finder) | Make Finder the default app for the workspace Open button. |
 | [grok-usage](grok-usage) | Show Grok Build / SuperGrok weekly quota in Settings → Usage limits. |
 | [model-favorites](model-favorites) | Keep favorite agent models with nicknames, so the voice can start threads on "my fast model" or "my favorite". |
 | [streamer-mode](streamer-mode) | Mask email addresses across the bb UI, including the usage menu, so they are safe to show on stream. |
@@ -14,6 +15,7 @@ Plugins for [bb](https://getbb.app), the agentic IDE.
 | [handsfree](handsfree) | Realtime voice button next to the composer mic: hands-free voice with a thread's agent on desktop, or screen-off in the bb voice Android app. |
 | [kanban](kanban) | One board for all your work: cards with one-click actions that start threads, a `bb kanban` command for agents, and an optional agent that keeps cards in sync with threads. |
 | [read-aloud](read-aloud) | Read agent replies aloud, per thread or one message at a time, on desktop and in the bb voice Android app. |
+| [message-rail](message-rail) | Codex-style ticks beside the chat, one per user message: hover to preview, click or Mod+Alt+Up/Down to jump. |
 | [recent-threads](recent-threads) | A sidebar thread list grouped by recent activity, with the latest message and one-click next steps, so Cmd+1…9 jump to your most recent threads. |
 
 ## Install
@@ -21,9 +23,10 @@ Plugins for [bb](https://getbb.app), the agentic IDE.
 Each plugin is its own directory, indexed in `.bb/plugins.json`. Install one straight from this repository:
 
 ```sh
-bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin fork-and-agents
+bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin handoff
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin media
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin open-in-chrome
+bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin open-in-finder
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin grok-usage
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin handsfree
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin model-favorites
@@ -32,7 +35,10 @@ bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin sugge
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin read-aloud
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin kanban
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin recent-threads
+bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin message-rail
 ```
+
+`fork-and-agents` is deprecated in favor of `handoff` and no longer maintained. Its directory stays for existing installs.
 
 Or clone the repository and install a local copy, which picks up edits as you make them:
 

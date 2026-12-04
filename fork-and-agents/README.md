@@ -1,5 +1,7 @@
 # fork-and-agents
 
+> **Deprecated.** Use [handoff](../handoff) instead. This plugin is no longer maintained.
+
 A bb plugin that adds forking from any message and a view of a thread's background work.
 
 ## Fork from here

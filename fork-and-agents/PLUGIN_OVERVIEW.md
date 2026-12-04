@@ -1,3 +1,5 @@
+**Deprecated:** use the Handoff plugin instead. This plugin is no longer maintained.
+
 Fork a thread from any message, and watch the background work an agent starts.
 
 ## What you get

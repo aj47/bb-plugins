@@ -46,6 +46,18 @@
     {
       "name": "recent-threads",
       "source": "./recent-threads"
+    },
+    {
+      "name": "handoff",
+      "source": "./handoff"
+    },
+    {
+      "name": "open-in-finder",
+      "source": "./open-in-finder"
+    },
+    {
+      "name": "message-rail",
+      "source": "./message-rail"
     }
   ]
 }
