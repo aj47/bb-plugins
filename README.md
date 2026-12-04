@@ -11,7 +11,7 @@ Plugins for [bb](https://getbb.app), the agentic IDE.
 | [model-favorites](model-favorites) | Keep favorite agent models with nicknames, so the voice can start threads on "my fast model" or "my favorite". |
 | [streamer-mode](streamer-mode) | Mask email addresses across the bb UI, including the usage menu, so they are safe to show on stream. |
 | [suggested-next-steps](suggested-next-steps) | Agents end replies with two to four suggested follow-ups, shown as one-click buttons under the message. |
-| [handsfree](handsfree) | Realtime voice button next to the composer mic for hands-free, screen-off voice in the bb voice Android app. |
+| [handsfree](handsfree) | Realtime voice button next to the composer mic: hands-free voice with a thread's agent on desktop, or screen-off in the bb voice Android app. |
 | [kanban](kanban) | One board for all your work: cards with one-click actions that start threads, a `bb kanban` command for agents, and an optional agent that keeps cards in sync with threads. |
 | [read-aloud](read-aloud) | Read agent replies aloud, per thread or one message at a time, on desktop and in the bb voice Android app. |
 | [recent-threads](recent-threads) | A sidebar thread list grouped by recent activity, with the latest message and one-click next steps, so Cmd+1…9 jump to your most recent threads. |
