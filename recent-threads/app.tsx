@@ -64,6 +64,8 @@ interface Prefs {
   groupOpen: Partial<Record<GroupKey, boolean>>;
   preview: boolean;
   todayDensity: TodayDensity;
+  /** Per-thread overrides of the group's mode, set from a row's menu. */
+  rowDensity: Record<string, TodayDensity>;
 }
 
 /**
@@ -97,7 +99,10 @@ const DEFAULT_PREFS: Prefs = {
   groupOpen: {},
   preview: true,
   todayDensity: "default",
+  rowDensity: {},
 };
+/** Oldest row overrides are dropped past this, so the saved prefs stay small. */
+const MAX_ROW_OVERRIDES = 200;
 const TODAY_DENSITIES: readonly TodayDensity[] = ["collapsed", "default", "expanded"];
 const TODAY_DENSITY_OPTIONS: readonly [TodayDensity, string, string][] = [
   ["collapsed", "Collapsed (one line)", "ChevronsDownUp"],
@@ -114,6 +119,15 @@ function parseGroupOpen(value: unknown): Partial<Record<GroupKey, boolean>> {
   for (const key of Object.keys(GROUP_LABEL) as GroupKey[]) {
     const open = (value as Record<string, unknown>)[key];
     if (typeof open === "boolean") result[key] = open;
+  }
+  return result;
+}
+
+function parseRowDensity(value: unknown): Record<string, TodayDensity> {
+  if (typeof value !== "object" || value === null) return {};
+  const result: Record<string, TodayDensity> = {};
+  for (const [threadId, density] of Object.entries(value as Record<string, unknown>)) {
+    if (TODAY_DENSITIES.includes(density as TodayDensity)) result[threadId] = density as TodayDensity;
   }
   return result;
 }
@@ -140,6 +154,7 @@ function parsePrefs(raw: string | null): Prefs {
       todayDensity: TODAY_DENSITIES.includes(record.todayDensity as TodayDensity)
         ? (record.todayDensity as TodayDensity)
         : DEFAULT_PREFS.todayDensity,
+      rowDensity: parseRowDensity(record.rowDensity),
     };
   } catch {
     return DEFAULT_PREFS;
@@ -569,8 +584,10 @@ function ThreadRow({
   compact,
   allowSteps,
   expanded,
-  density,
-  onDensityChange,
+  groupDensity,
+  rowDensity,
+  onGroupDensityChange,
+  onRowDensityChange,
   now,
   onNavigate,
 }: {
@@ -585,8 +602,11 @@ function ThreadRow({
   /** Four lines of preview and two per next step instead of two and one. */
   expanded: boolean;
   /** Today's display mode, offered in the row's menus; null outside Today. */
-  density: TodayDensity | null;
-  onDensityChange: (density: TodayDensity) => void;
+  groupDensity: TodayDensity | null;
+  /** This row's own mode, overriding its group's; undefined follows the group. */
+  rowDensity: TodayDensity | undefined;
+  onGroupDensityChange: (density: TodayDensity) => void;
+  onRowDensityChange: (threadId: string, density: TodayDensity | null) => void;
   now: number;
   onNavigate: () => void;
 }) {
@@ -604,35 +624,60 @@ function ThreadRow({
   const keepFocusWhileEditing = useCallback((event: Event) => {
     if (editingRef.current) event.preventDefault();
   }, []);
-  const inline = useMemo(
-    () =>
-      density === null
-        ? undefined
-        : [
-            {
-              key: "today-density",
-              group: "3_settings",
-              action: {
-                label: "Today rows",
-                detail: TODAY_DENSITY_OPTIONS.find(([mode]) => mode === density)?.[1],
-                icon: "Rows",
-                choices: {
-                  heading: "Today rows",
-                  items: TODAY_DENSITY_OPTIONS.map(([mode, label, icon]) => ({
-                    id: mode,
-                    label,
-                    icon,
-                    selected: mode === density,
-                  })),
-                },
-                run: ({ value }: { value?: string }) => {
-                  if (TODAY_DENSITIES.includes(value as TodayDensity)) onDensityChange(value as TodayDensity);
-                },
-              },
-            },
-          ],
-    [density, onDensityChange],
-  );
+  const inline = useMemo(() => {
+    const labelOf = (mode: TodayDensity) => TODAY_DENSITY_OPTIONS.find(([entry]) => entry === mode)?.[1];
+    const items = [
+      {
+        key: "row-density",
+        group: "3_settings",
+        action: {
+          label: "This row",
+          detail: rowDensity === undefined ? "Same as group" : labelOf(rowDensity),
+          icon: "Rows",
+          choices: {
+            heading: "This row",
+            items: [
+              ...TODAY_DENSITY_OPTIONS.map(([mode, label, icon]) => ({
+                id: mode,
+                label,
+                icon,
+                selected: mode === rowDensity,
+              })),
+              { id: "inherit", label: "Same as group", icon: "Undo2", selected: rowDensity === undefined },
+            ],
+          },
+          run: ({ value }: { value?: string }) => {
+            if (value === "inherit") onRowDensityChange(thread.id, null);
+            else if (TODAY_DENSITIES.includes(value as TodayDensity)) onRowDensityChange(thread.id, value as TodayDensity);
+          },
+        },
+      },
+    ];
+    if (groupDensity !== null) {
+      items.push({
+        key: "today-density",
+        group: "3_settings",
+        action: {
+          label: "All Today rows",
+          detail: labelOf(groupDensity),
+          icon: "Rows",
+          choices: {
+            heading: "All Today rows",
+            items: TODAY_DENSITY_OPTIONS.map(([mode, label, icon]) => ({
+              id: mode,
+              label,
+              icon,
+              selected: mode === groupDensity,
+            })),
+          },
+          run: ({ value }: { value?: string }) => {
+            if (TODAY_DENSITIES.includes(value as TodayDensity)) onGroupDensityChange(value as TodayDensity);
+          },
+        },
+      });
+    }
+    return items;
+  }, [thread.id, groupDensity, rowDensity, onGroupDensityChange, onRowDensityChange]);
   const { providers } = useProviders();
   const provider = providers.find((entry) => entry.id === thread.providerId);
   const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null);
@@ -947,7 +992,15 @@ const AUTOMATIONS_OPTIONS: readonly [AutomationsMode, string][] = [
 /** Keeps the menu open so several options can be changed in one go. */
 const keepOpen = (event: Event) => event.preventDefault();
 
-function OptionsMenu({ prefs, update }: { prefs: Prefs; update: (patch: Partial<Prefs>) => void }) {
+function OptionsMenu({
+  prefs,
+  update,
+  onTodayDensity,
+}: {
+  prefs: Prefs;
+  update: (patch: Partial<Prefs>) => void;
+  onTodayDensity: (density: TodayDensity) => void;
+}) {
   const sdk = useSdk();
   return (
       <DropdownMenu>
@@ -1000,7 +1053,7 @@ function OptionsMenu({ prefs, update }: { prefs: Prefs; update: (patch: Partial<
               key={mode}
               checked={prefs.todayDensity === mode}
               onSelect={keepOpen}
-              onCheckedChange={() => update({ todayDensity: mode })}
+              onCheckedChange={() => onTodayDensity(mode)}
             >
               {label}
             </DropdownMenuCheckboxItem>
@@ -1041,11 +1094,13 @@ function GroupSection({
   trailing,
   activeThreadId,
   prefs,
-  onDensityChange,
+  onGroupDensityChange,
+  onRowDensityChange,
   now,
   onNavigate,
 }: {
-  onDensityChange: (density: TodayDensity) => void;
+  onGroupDensityChange: (density: TodayDensity, threadIds: readonly string[]) => void;
+  onRowDensityChange: (threadId: string, density: TodayDensity | null) => void;
   group: Group;
   open: boolean;
   first: boolean;
@@ -1066,10 +1121,14 @@ function GroupSection({
     hasUnsubmittedDraft: false,
     rowStatus: null,
   });
-  const isToday = group.key === "today";
-  const density = isToday ? prefs.todayDensity : null;
+  const groupDensity = group.key === "today" ? prefs.todayDensity : null;
   const detailed = PREVIEW_GROUPS.has(group.key);
-  const showPreview = prefs.preview && detailed && density !== "collapsed";
+  // Older groups are one line unless a row is opened on its own.
+  const baseDensity: TodayDensity = groupDensity ?? (detailed ? "default" : "collapsed");
+  const setGroupDensity = useCallback(
+    (density: TodayDensity) => onGroupDensityChange(density, group.rows.map((row) => row.thread.id)),
+    [onGroupDensityChange, group.rows],
+  );
   // Next-step buttons only on the few most recent idle threads.
   const stepRowIds = new Set(
     group.key === "today"
@@ -1109,22 +1168,30 @@ function GroupSection({
         {trailing}
       </div>
       {open
-        ? group.rows.map((row) => (
-            <ThreadRow
-              key={row.thread.id}
-              row={row}
-              isActive={row.thread.id === activeThreadId}
-              showPin={prefs.pinned === "mixed"}
-              showPreview={showPreview}
-              compact={!detailed}
-              allowSteps={stepRowIds.has(row.thread.id)}
-              expanded={density === "expanded"}
-              density={density}
-              onDensityChange={onDensityChange}
-              now={now}
-              onNavigate={onNavigate}
-            />
-          ))
+        ? group.rows.map((row) => {
+            const override = prefs.rowDensity[row.thread.id];
+            const density = override ?? baseDensity;
+            // A row opened on its own shows its message even with previews off.
+            const showPreview = density !== "collapsed" && (override !== undefined || prefs.preview);
+            return (
+              <ThreadRow
+                key={row.thread.id}
+                row={row}
+                isActive={row.thread.id === activeThreadId}
+                showPin={prefs.pinned === "mixed"}
+                showPreview={showPreview}
+                compact={!detailed && density === "collapsed"}
+                allowSteps={stepRowIds.has(row.thread.id) || override === "expanded"}
+                expanded={density === "expanded"}
+                groupDensity={groupDensity}
+                rowDensity={override}
+                onGroupDensityChange={setGroupDensity}
+                onRowDensityChange={onRowDensityChange}
+                now={now}
+                onNavigate={onNavigate}
+              />
+            );
+          })
         : null}
     </section>
   );
@@ -1139,9 +1206,30 @@ function RecentThreadList({ activeThreadId, onNavigate }: PluginThreadListProps)
   const now = useMinuteTick();
   const partition = useMemo(() => partitionRows(threads, prefs), [threads, prefs]);
   const groups = useMemo(() => groupRows(partition, prefs, now), [partition, prefs, now]);
-  const options = <OptionsMenu prefs={prefs} update={update} />;
   const isOpen = (key: GroupKey) => prefs.groupOpen[key] ?? DEFAULT_GROUP_OPEN[key];
-  const onDensityChange = useCallback((todayDensity: TodayDensity) => update({ todayDensity }), [update]);
+  // Setting all Today rows also drops the overrides of the rows in Today.
+  const onGroupDensityChange = useCallback(
+    (todayDensity: TodayDensity, threadIds: readonly string[]) => {
+      const rowDensity = { ...readPrefs().rowDensity };
+      for (const threadId of threadIds) delete rowDensity[threadId];
+      update({ todayDensity, rowDensity });
+    },
+    [update],
+  );
+  const onRowDensityChange = useCallback(
+    (threadId: string, density: TodayDensity | null) => {
+      const { [threadId]: _previous, ...rest } = readPrefs().rowDensity;
+      const entries = Object.entries(rest);
+      if (density !== null) entries.push([threadId, density]);
+      update({ rowDensity: Object.fromEntries(entries.slice(-MAX_ROW_OVERRIDES)) });
+    },
+    [update],
+  );
+
+  const todayIds = groups.find((group) => group.key === "today")?.rows.map((row) => row.thread.id) ?? [];
+  const options = (
+    <OptionsMenu prefs={prefs} update={update} onTodayDensity={(density) => onGroupDensityChange(density, todayIds)} />
+  );
 
   if (groups.length === 0) {
     return (
@@ -1167,7 +1255,8 @@ function RecentThreadList({ activeThreadId, onNavigate }: PluginThreadListProps)
           trailing={index === 0 ? options : undefined}
           activeThreadId={activeThreadId}
           prefs={prefs}
-          onDensityChange={onDensityChange}
+          onGroupDensityChange={onGroupDensityChange}
+          onRowDensityChange={onRowDensityChange}
           now={now}
           onNavigate={onNavigate}
         />
