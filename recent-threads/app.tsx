@@ -49,6 +49,12 @@ import { cn } from "@/lib/utils";
 type PinnedMode = "hidden" | "top" | "mixed";
 /** Threads a schedule started: in their own section below, mixed in, or hidden. */
 type AutomationsMode = "split" | "mixed" | "hidden";
+/**
+ * How much of each Today row shows: one line (title only), the default (two
+ * lines of the latest message, one line per next step), or expanded (four
+ * lines of the message, two per next step).
+ */
+type TodayDensity = "collapsed" | "default" | "expanded";
 interface Prefs {
   pinned: PinnedMode;
   runningFirst: boolean;
@@ -57,6 +63,7 @@ interface Prefs {
   /** Open or closed per group; groups not listed use DEFAULT_GROUP_OPEN. */
   groupOpen: Partial<Record<GroupKey, boolean>>;
   preview: boolean;
+  todayDensity: TodayDensity;
 }
 
 /**
@@ -89,7 +96,14 @@ const DEFAULT_PREFS: Prefs = {
   automations: "split",
   groupOpen: {},
   preview: true,
+  todayDensity: "default",
 };
+const TODAY_DENSITIES: readonly TodayDensity[] = ["collapsed", "default", "expanded"];
+const TODAY_DENSITY_OPTIONS: readonly [TodayDensity, string, string][] = [
+  ["collapsed", "Collapsed (one line)", "ChevronsDownUp"],
+  ["default", "Default", "Rows"],
+  ["expanded", "Expanded", "ChevronsUpDown"],
+];
 const AUTOMATIONS_MODES: readonly AutomationsMode[] = ["split", "mixed", "hidden"];
 const PREFS_KEY = "bb-plugin-recent-threads:prefs";
 const PINNED_MODES: readonly PinnedMode[] = ["hidden", "top", "mixed"];
@@ -123,6 +137,9 @@ function parsePrefs(raw: string | null): Prefs {
         : DEFAULT_PREFS.automations,
       groupOpen: parseGroupOpen(record.groupOpen),
       preview: typeof record.preview === "boolean" ? record.preview : DEFAULT_PREFS.preview,
+      todayDensity: TODAY_DENSITIES.includes(record.todayDensity as TodayDensity)
+        ? (record.todayDensity as TodayDensity)
+        : DEFAULT_PREFS.todayDensity,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -380,7 +397,7 @@ function formatAge(ms: number, now: number): string {
 // the text until the thread's activity changes. Running threads refresh on a
 // timer so the line follows what the agent is doing.
 
-const PREVIEW_MAX_CHARS = 240;
+const PREVIEW_MAX_CHARS = 600;
 const PREVIEW_CONCURRENCY = 4;
 const RUNNING_REFRESH_MS = 15_000;
 
@@ -551,6 +568,9 @@ function ThreadRow({
   showPreview,
   compact,
   allowSteps,
+  expanded,
+  density,
+  onDensityChange,
   now,
   onNavigate,
 }: {
@@ -562,10 +582,57 @@ function ThreadRow({
   compact: boolean;
   /** Show the latest message's suggested next steps as buttons. */
   allowSteps: boolean;
+  /** Four lines of preview and two per next step instead of two and one. */
+  expanded: boolean;
+  /** Today's display mode, offered in the row's menus; null outside Today. */
+  density: TodayDensity | null;
+  onDensityChange: (density: TodayDensity) => void;
   now: number;
   onNavigate: () => void;
 }) {
   const { thread } = row;
+  const [editing, setEditing] = useState(false);
+  const editingRef = useRef(false);
+  editingRef.current = editing;
+  const requestRename = useCallback(
+    (threadId: string) => {
+      if (threadId === thread.id) setEditing(true);
+    },
+    [thread.id],
+  );
+  // Keeps the closing menu from pulling focus back off the rename field.
+  const keepFocusWhileEditing = useCallback((event: Event) => {
+    if (editingRef.current) event.preventDefault();
+  }, []);
+  const inline = useMemo(
+    () =>
+      density === null
+        ? undefined
+        : [
+            {
+              key: "today-density",
+              group: "3_settings",
+              action: {
+                label: "Today rows",
+                detail: TODAY_DENSITY_OPTIONS.find(([mode]) => mode === density)?.[1],
+                icon: "Rows",
+                choices: {
+                  heading: "Today rows",
+                  items: TODAY_DENSITY_OPTIONS.map(([mode, label, icon]) => ({
+                    id: mode,
+                    label,
+                    icon,
+                    selected: mode === density,
+                  })),
+                },
+                run: ({ value }: { value?: string }) => {
+                  if (TODAY_DENSITIES.includes(value as TodayDensity)) onDensityChange(value as TodayDensity);
+                },
+              },
+            },
+          ],
+    [density, onDensityChange],
+  );
   const { providers } = useProviders();
   const provider = providers.find((entry) => entry.id === thread.providerId);
   const [rowElement, setRowElement] = useState<HTMLDivElement | null>(null);
@@ -606,10 +673,16 @@ function ThreadRow({
   });
   const target = useMemo(() => toActionTarget(thread), [thread]);
   // bb's own Archive action, with its confirmation and Undo toast.
-  const quickActions = useThreadActions(target, { keys: QUICK_ACTION_KEYS });
+  const quickActions = useThreadActions(target, { keys: QUICK_ACTION_KEYS, requestRename });
 
   return (
-    <ThreadActionsContextMenu thread={target}>
+    <ThreadActionsContextMenu
+      thread={target}
+      inline={inline}
+      requestRename={requestRename}
+      onCloseAutoFocus={keepFocusWhileEditing}
+      disabled={editing}
+    >
       <div
         ref={setRowElement}
         className={cn(
@@ -651,12 +724,22 @@ function ThreadRow({
               />
             </span>
             <span
+              // Double-click renames; the extra mousedown would select text.
+              onMouseDown={(event) => {
+                if (event.detail > 1) event.preventDefault();
+              }}
+              onDoubleClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setEditing(true);
+              }}
               className={cn(
                 "min-w-0 flex-1 truncate text-sm leading-5",
                 compact
                   ? cn("text-foreground/70 group-hover/row:text-foreground", isActive && "text-foreground")
                   : "font-medium text-foreground/80",
                 thread.isUnread && "font-semibold text-foreground",
+                editing && "invisible",
               )}
             >
               <ThreadTitle threadId={thread.id} />
@@ -695,7 +778,10 @@ function ThreadRow({
           </span>
           {showPreview ? (
             <span
-              className="mt-0.5 line-clamp-2 min-h-[15px] whitespace-normal break-words pl-[22px] pr-1 text-[11px] leading-[15px] text-muted-foreground/75"
+              className={cn(
+                "mt-0.5 min-h-[15px] whitespace-normal break-words pl-[22px] pr-1 text-[11px] leading-[15px] text-muted-foreground/75",
+                expanded ? "line-clamp-4" : "line-clamp-2",
+              )}
               title={preview ?? undefined}
             >
               {preview ?? "\u00a0"}
@@ -710,19 +796,34 @@ function ThreadRow({
                 type="button"
                 title={`Send to this thread: ${step}`}
                 onClick={() => sendStep(step)}
-                className="-ml-1.5 flex h-[22px] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left text-[11.5px] text-muted-foreground/80 hover:bg-state-hover hover:text-foreground"
+                className={cn(
+                  "-ml-1.5 flex min-w-0 gap-1.5 rounded-md px-1.5 text-left text-[11.5px] text-muted-foreground/80 hover:bg-state-hover hover:text-foreground",
+                  expanded ? "items-start py-[3px] leading-4" : "h-[22px] items-center",
+                )}
               >
-                <Icon name="CornerDownRight" fallback="ChevronRight" className="size-3 shrink-0 opacity-50" aria-hidden />
-                <span className="min-w-0 truncate">{step}</span>
+                <Icon
+                  name="CornerDownRight"
+                  fallback="ChevronRight"
+                  className={cn("size-3 shrink-0 opacity-50", expanded && "mt-0.5")}
+                  aria-hidden
+                />
+                <span className={cn("min-w-0", expanded ? "line-clamp-2 break-words" : "truncate")}>{step}</span>
               </button>
             ))}
           </div>
+        ) : null}
+        {editing ? (
+          <RenameField
+            thread={thread}
+            className={compact ? "top-0.5" : "top-1"}
+            onDone={() => setEditing(false)}
+          />
         ) : null}
         <div
           className={cn(
             "absolute right-1 hidden items-center gap-0.5",
             compact ? "top-0.5" : "top-1",
-            "group-hover/row:flex group-focus-within/row:flex has-[[data-state=open]]:flex",
+            !editing && "group-hover/row:flex group-focus-within/row:flex has-[[data-state=open]]:flex",
           )}
         >
           {quickActions.map(({ key, action }) => (
@@ -740,6 +841,9 @@ function ThreadRow({
           ))}
           <ThreadActionsMenu
             thread={target}
+            inline={inline}
+            requestRename={requestRename}
+            onCloseAutoFocus={keepFocusWhileEditing}
             side="right"
             align="start"
             trigger={(props) => (
@@ -756,6 +860,73 @@ function ThreadRow({
         </div>
       </div>
     </ThreadActionsContextMenu>
+  );
+}
+
+/**
+ * Inline title editor over a row's title line. Enter or blur saves, Escape
+ * cancels; an empty title clears the custom name so bb names it again.
+ */
+function RenameField({
+  thread,
+  className,
+  onDone,
+}: {
+  thread: PluginSidebarThread;
+  className?: string;
+  onDone: () => void;
+}) {
+  const sdk = useSdk();
+  const initial = thread.title ?? thread.displayTitle;
+  const [value, setValue] = useState(initial);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const settled = useRef(false);
+
+  useEffect(() => {
+    // After a menu closes and settles its own focus.
+    const timer = window.setTimeout(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const finish = (save: boolean) => {
+    if (settled.current) return;
+    settled.current = true;
+    onDone();
+    const title = value.trim();
+    if (!save || title === initial.trim()) return;
+    sdk.threads.update({ threadId: thread.id, title: title === "" ? null : title }).catch((error: unknown) => {
+      toast.error("Could not rename the thread", {
+        description: error instanceof Error ? error.message : String(error),
+      });
+    });
+  };
+
+  return (
+    <input
+      ref={inputRef}
+      value={value}
+      aria-label="Thread title"
+      spellCheck={false}
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={() => finish(true)}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Enter") {
+          event.preventDefault();
+          finish(true);
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          finish(false);
+        }
+      }}
+      className={cn(
+        "absolute left-[26px] right-1 h-6 rounded-md border border-ring bg-background px-1.5 text-sm text-foreground outline-none",
+        className,
+      )}
+    />
   );
 }
 
@@ -822,6 +993,19 @@ function OptionsMenu({ prefs, update }: { prefs: Prefs; update: (patch: Partial<
           >
             Show latest message (today)
           </DropdownMenuCheckboxItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>Today rows</DropdownMenuLabel>
+          {TODAY_DENSITY_OPTIONS.map(([mode, label]) => (
+            <DropdownMenuCheckboxItem
+              key={mode}
+              checked={prefs.todayDensity === mode}
+              onSelect={keepOpen}
+              onCheckedChange={() => update({ todayDensity: mode })}
+            >
+              {label}
+            </DropdownMenuCheckboxItem>
+          ))}
+          <DropdownMenuSeparator />
           <DropdownMenuCheckboxItem
             checked={prefs.runningFirst}
             onSelect={keepOpen}
@@ -857,9 +1041,11 @@ function GroupSection({
   trailing,
   activeThreadId,
   prefs,
+  onDensityChange,
   now,
   onNavigate,
 }: {
+  onDensityChange: (density: TodayDensity) => void;
   group: Group;
   open: boolean;
   first: boolean;
@@ -880,7 +1066,10 @@ function GroupSection({
     hasUnsubmittedDraft: false,
     rowStatus: null,
   });
+  const isToday = group.key === "today";
+  const density = isToday ? prefs.todayDensity : null;
   const detailed = PREVIEW_GROUPS.has(group.key);
+  const showPreview = prefs.preview && detailed && density !== "collapsed";
   // Next-step buttons only on the few most recent idle threads.
   const stepRowIds = new Set(
     group.key === "today"
@@ -926,9 +1115,12 @@ function GroupSection({
               row={row}
               isActive={row.thread.id === activeThreadId}
               showPin={prefs.pinned === "mixed"}
-              showPreview={prefs.preview && detailed}
+              showPreview={showPreview}
               compact={!detailed}
               allowSteps={stepRowIds.has(row.thread.id)}
+              expanded={density === "expanded"}
+              density={density}
+              onDensityChange={onDensityChange}
               now={now}
               onNavigate={onNavigate}
             />
@@ -949,6 +1141,7 @@ function RecentThreadList({ activeThreadId, onNavigate }: PluginThreadListProps)
   const groups = useMemo(() => groupRows(partition, prefs, now), [partition, prefs, now]);
   const options = <OptionsMenu prefs={prefs} update={update} />;
   const isOpen = (key: GroupKey) => prefs.groupOpen[key] ?? DEFAULT_GROUP_OPEN[key];
+  const onDensityChange = useCallback((todayDensity: TodayDensity) => update({ todayDensity }), [update]);
 
   if (groups.length === 0) {
     return (
@@ -974,6 +1167,7 @@ function RecentThreadList({ activeThreadId, onNavigate }: PluginThreadListProps)
           trailing={index === 0 ? options : undefined}
           activeThreadId={activeThreadId}
           prefs={prefs}
+          onDensityChange={onDensityChange}
           now={now}
           onNavigate={onNavigate}
         />

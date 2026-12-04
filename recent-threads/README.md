@@ -10,6 +10,8 @@ Threads are grouped by when they last did something: **Today**, **Yesterday**, *
 
 - Today shows each thread's title with the agent's latest message under it in smaller text, wrapped to at most two lines.
 - The three most recent idle threads in Today also show their suggested next steps (the `next-steps` block bb renders as buttons). Clicking one sends that line to the thread, the same as clicking it in the thread itself.
+- Right-click a Today thread (or open its actions menu) and pick **Today rows** to switch every Today row between **Collapsed** (title only, one line), **Default** (two lines of the latest message, one line per next step) and **Expanded** (four wrapped lines of the latest message, two per next step). The choice is saved and stays until you change it.
+- Double-click a thread's title to rename it in place. Enter or clicking away saves, Escape cancels, and an empty title hands naming back to bb. The menu's Rename uses the same inline field.
 - Older groups show one quieter line per thread.
 - Hovering a thread shows an archive button and its actions menu, as in bb's own list. Archive is bb's own action, with its confirmation for threads with sub-threads and its Undo.
 - This week, Earlier and Automations start closed. A closed group shows its count and the strongest status inside it, such as a failure or a question.
@@ -25,6 +27,7 @@ The options icon at the right of the list's "Recent" label opens one menu, saved
 | Pinned threads | Hide (default), On top, Mixed in |
 | Automation threads | Own group (default), Mixed in, Hide |
 | Show latest message (today) | On (default): the latest message and next steps under Today's threads |
+| Today rows | Collapsed, Default (default), Expanded. Also in each Today row's right-click menu |
 | Running threads first | On (default): working threads above idle ones. Off: pure recency |
 | Fold sub-threads into parents | On (default). Off lists each sub-thread on its own row |
 | Switch to bb's list | Same as the footer clock icon |
