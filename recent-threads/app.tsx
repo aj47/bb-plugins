@@ -373,7 +373,7 @@ function formatAge(ms: number, now: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// Previews: the agent's latest message, one line under the title.
+// Previews: the agent's latest message, up to two lines under the title.
 //
 // `threads.output` returns the newest agent message (the live one while a turn
 // runs). Rows fetch only once scrolled into view, a few at a time, and keep
@@ -652,7 +652,7 @@ function ThreadRow({
             </span>
             <span
               className={cn(
-                "min-w-0 flex-1 truncate text-[13px] leading-5",
+                "min-w-0 flex-1 truncate text-sm leading-5",
                 compact
                   ? cn("text-foreground/70 group-hover/row:text-foreground", isActive && "text-foreground")
                   : "font-medium text-foreground/80",
@@ -695,7 +695,7 @@ function ThreadRow({
           </span>
           {showPreview ? (
             <span
-              className="mt-0.5 block min-h-4 truncate pl-[22px] pr-1 text-xs leading-4 text-muted-foreground/75"
+              className="mt-0.5 line-clamp-2 min-h-[15px] whitespace-normal break-words pl-[22px] pr-1 text-[11px] leading-[15px] text-muted-foreground/75"
               title={preview ?? undefined}
             >
               {preview ?? "\u00a0"}

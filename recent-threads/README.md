@@ -8,7 +8,7 @@ bb's `thread.jump.1`–`9` shortcuts target sidebar rows in on-screen order. Thi
 
 Threads are grouped by when they last did something: **Today**, **Yesterday**, **This week** and **Earlier**, plus **Pinned** (when pinned threads are on top) and **Automations**. Click a group's name to open or close it.
 
-- Today shows two lines per thread: the title and the agent's latest message.
+- Today shows each thread's title with the agent's latest message under it in smaller text, wrapped to at most two lines.
 - The three most recent idle threads in Today also show their suggested next steps (the `next-steps` block bb renders as buttons). Clicking one sends that line to the thread, the same as clicking it in the thread itself.
 - Older groups show one quieter line per thread.
 - Hovering a thread shows an archive button and its actions menu, as in bb's own list. Archive is bb's own action, with its confirmation for threads with sub-threads and its Undo.

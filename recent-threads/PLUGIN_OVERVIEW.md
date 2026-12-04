@@ -8,7 +8,7 @@ The options icon beside the list's "Recent" label opens one menu:
 - **Running first**: put threads that are working above idle ones (default on), or sort purely by time.
 - **Sub-threads**: fold child threads into their parent row (default), or list each one separately.
 - **Automations**: threads a schedule started go in their own collapsible section below your threads (default), mix in, or hide.
-- **Preview**: show the agent's latest message on a line under each title (default on).
+- **Preview**: show the agent's latest message, up to two lines, under each title (default on).
 
 The sort uses the time the agent last finished or asked for input, not the time you last opened a thread, so jumping around does not reshuffle the list. Each window keeps its own toggles.
 
