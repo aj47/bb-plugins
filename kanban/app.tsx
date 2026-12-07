@@ -8,6 +8,7 @@ import type { rpcContract } from "./server";
 import { CLOSED, STATUS_NAMES, cardThreads, type Action, type Item, type Status } from "./statuses";
 import { cardProblems } from "./rules";
 import { createBoardSync } from "./sync";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
@@ -130,7 +131,7 @@ function Card({
   onEdit: () => void;
   onMove: (lane: Status) => void;
   menuOpen: boolean;
-  onMenu: () => void;
+  onMenu: (open: boolean) => void;
   ask: MoveAsk | null;
   onPick: (lane: Status) => void;
   onWaitsOn: (text: string) => void;
@@ -160,10 +161,25 @@ function Card({
       onClick={onToggle}
       className="group relative cursor-pointer rounded-lg bg-card px-3 py-2.5 text-sm"
     >
-      <div className={cn("absolute right-1.5 top-1.5 hidden group-hover:flex pointer-coarse:right-0.5 pointer-coarse:top-0.5 pointer-coarse:flex", menuOpen && "flex")}>
-        <button type="button" title="Move to… (open a card, then press 1–7)" className={cn(quiet, menuOpen && "text-foreground")} onClick={(e) => (e.stopPropagation(), onMenu())}>
-          <Icon name="ArrowLeftRight" className={quietIcon} />
-        </button>
+      <div className={cn("absolute right-1.5 top-1.5 hidden group-hover:flex pointer-coarse:right-0.5 pointer-coarse:top-0.5 pointer-coarse:flex", menuOpen && "flex")} onClick={(e) => e.stopPropagation()}>
+        <DropdownMenu open={menuOpen} onOpenChange={onMenu}>
+          <DropdownMenuTrigger asChild>
+            <button type="button" title="Move to… (or open the card and press 1–7)" className={cn(quiet, menuOpen && "text-foreground")} >
+              <Icon name="Truck" className={quietIcon} />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-40" mobileTitle="Move to">
+            <DropdownMenuLabel>Move to</DropdownMenuLabel>
+            {COLUMNS.map((s, n) =>
+              s === item.lane ? null : (
+                <DropdownMenuItem key={s} onSelect={() => onPick(s)}>
+                  {STATUS_NAMES[s]}
+                  <DropdownMenuShortcut className="pointer-coarse:hidden">{n + 1}</DropdownMenuShortcut>
+                </DropdownMenuItem>
+              ),
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
         {closed ? (
           <button type="button" title="Reopen" className={quiet} onClick={(e) => (e.stopPropagation(), onMove("to-do"))}>
             <Icon name="Undo2" className={quietIcon} />
@@ -185,23 +201,6 @@ function Card({
         <div className="mt-0.5 text-xs text-muted-foreground">Waits on {item.waitsOn}</div>
       ) : item.why ? (
         <div className="mt-0.5 text-xs text-muted-foreground">{item.why}</div>
-      ) : null}
-      {menuOpen ? (
-        <div className="mt-2 flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
-          {COLUMNS.map((s, n) =>
-            s === item.lane ? null : (
-              <button
-                key={s}
-                type="button"
-                onClick={() => onPick(s)}
-                className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-foreground hover:bg-muted/60 pointer-coarse:py-2"
-              >
-                {STATUS_NAMES[s]}
-                <span className="text-[10px] text-muted-foreground pointer-coarse:hidden">{n + 1}</span>
-              </button>
-            ),
-          )}
-        </div>
       ) : null}
       {ask?.problems ? (
         <div className="mt-2 rounded-md border border-border p-2 text-xs" onClick={(e) => e.stopPropagation()}>
@@ -473,7 +472,7 @@ function BoardPage() {
                         onEdit={() => (setAsk(null), setEditing(item.id))}
                         onMove={(lane) => move(item.id, lane)}
                         menuOpen={menuId === item.id}
-                        onMenu={() => (setAsk(null), setMenuId((cur) => (cur === item.id ? null : item.id)))}
+                        onMenu={(open) => (setAsk(null), setMenuId(open ? item.id : null))}
                         ask={ask?.id === item.id ? ask : null}
                         onPick={(lane) => tryMove(item.id, lane)}
                         onWaitsOn={(text) => tryMove(item.id, "blocked", text)}

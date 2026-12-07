@@ -45,7 +45,7 @@ one with the full list of problems.** Fix them all and write again.
   choice's prompt carries it out. Keep the column at 5 or fewer.
 - **blocked**: needs `waitsOn` (at most 80 chars), e.g. "AJ validating the
   app on his own matches". Actions optional.
-- **to-do, doing, backlog**: 1 to 3 actions; mark the main one recommended.
+- **to-do, doing, backlog**: 1 to 4 actions (4 so a needs-you card can move out unchanged); mark the main one recommended.
 
 ## Commands
 

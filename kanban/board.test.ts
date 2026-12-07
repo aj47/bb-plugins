@@ -96,12 +96,19 @@ describe("board", () => {
     for (const p of ["max 60", '"Decide:"', "[tag]", "id", "why is required", "tags", "min 200", "Done when", "2 to 4 actions", "exactly one action recommended"])
       expect(err.message).toContain(p);
     await expect(board.add(good({ status: "blocked" }))).rejects.toThrow("waitsOn");
-    await expect(board.add(good({ actions: [] }))).rejects.toThrow("1 to 3 actions");
+    await expect(board.add(good({ actions: [] }))).rejects.toThrow("1 to 4 actions");
     const two = [
       { label: "A", prompt: PROMPT, recommended: true },
       { label: "Let it go", archive: true },
     ];
     expect((await board.add(good({ status: "needs-you", actions: two }))).lane).toBe("needs-you");
+  });
+
+  it("moves a needs-you card with four choices to any open lane as is", async () => {
+    const board = createBoard(file);
+    const four = ["A", "B", "C", "D"].map((label, n) => ({ label, prompt: PROMPT, recommended: n === 0 }));
+    const card = await board.add(good({ status: "needs-you", actions: four }));
+    for (const status of ["backlog", "to-do", "doing"] as const) expect((await board.update(card.id, { status })).lane).toBe(status);
   });
 
   it("lets old cards close or take notes, but not move to an open status", async () => {

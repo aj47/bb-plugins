@@ -71,7 +71,7 @@ export function cardProblems(item: Pick<Item, "title" | "lane"> & Partial<Item>)
     if (!w) out.push(`a blocked card needs waitsOn: what it waits on`);
     else if (w.length > LIMITS.waitsOn) out.push(`waitsOn is ${w.length} chars, max ${LIMITS.waitsOn}`);
   } else {
-    if (actions.length < 1 || actions.length > 3) out.push(`a ${item.lane} card needs 1 to 3 actions (the next step an agent can start), has ${actions.length}`);
+    if (actions.length < 1 || actions.length > 4) out.push(`a ${item.lane} card needs 1 to 4 actions (the next step an agent can start), has ${actions.length}`);
     if (recommended > 1) out.push(`at most one action is recommended`);
   }
   return out;

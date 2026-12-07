@@ -167,7 +167,7 @@ export default async function plugin(bb: BbPluginApi) {
   const idArg = { name: "id", description: "Item id or unique prefix", required: true } as const;
   const today = () => new Date().toISOString().slice(0, 10);
 
-  const SPEC_HELP = `Card JSON: {"title","why","tags":[..],"actions":[{"label","prompt","recommended"?,"project"?,"archive"?}],"waitsOn"?,"note"?,"status"?}. Rules: title <= ${LIMITS.title} chars with no "Decide:"-style prefix, [tags] or ids; why one line <= ${LIMITS.why}; 1-${LIMITS.tags} lowercase tags; each prompt >= ${LIMITS.promptMin} chars, self-contained, with a "Done when:" line; needs-you has 2-4 actions with exactly one recommended; blocked needs waitsOn; other open cards need 1-3 actions.`;
+  const SPEC_HELP = `Card JSON: {"title","why","tags":[..],"actions":[{"label","prompt","recommended"?,"project"?,"archive"?}],"waitsOn"?,"note"?,"status"?}. Rules: title <= ${LIMITS.title} chars with no "Decide:"-style prefix, [tags] or ids; why one line <= ${LIMITS.why}; 1-${LIMITS.tags} lowercase tags; each prompt >= ${LIMITS.promptMin} chars, self-contained, with a "Done when:" line; needs-you has 2-4 actions with exactly one recommended; blocked needs waitsOn; other open cards need 1-4 actions, so a needs-you card can move to any lane as is.`;
   const cardOptions = {
     spec: { type: "string", stdin: true, description: `Card fields as JSON (use --spec-stdin with a heredoc). ${SPEC_HELP}` },
     title: { type: "string", short: "t", description: `Title, <= ${LIMITS.title} chars` },
