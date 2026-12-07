@@ -6,7 +6,7 @@
 // thread, Cmd+2 the next, and so on. Pinned threads can sit on top, mix into
 // the list by recency, or be hidden so they never take a number.
 import { toast } from "sonner";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import {
   definePluginApp,
@@ -768,6 +768,7 @@ function ThreadRow({
                 className="size-3.5"
               />
             </span>
+            {showPreview ? null : <DeviceChip hostId={thread.host?.id} className="-ml-0.5" />}
             <span
               // Double-click renames; the extra mousedown would select text.
               onMouseDown={(event) => {
@@ -822,14 +823,19 @@ function ThreadRow({
             </span>
           </span>
           {showPreview ? (
-            <span
-              className={cn(
-                "mt-0.5 min-h-[15px] whitespace-normal break-words pl-[22px] pr-1 text-[11px] leading-[15px] text-muted-foreground/75",
-                expanded ? "line-clamp-4" : "line-clamp-2",
-              )}
-              title={preview ?? undefined}
-            >
-              {preview ?? "\u00a0"}
+            <span className="mt-0.5 flex min-w-0 gap-1.5">
+              <span className="flex w-4 shrink-0 justify-center pt-px">
+                <DeviceChip hostId={thread.host?.id} />
+              </span>
+              <span
+                className={cn(
+                  "min-h-[15px] min-w-0 flex-1 whitespace-normal break-words pr-1 text-[11px] leading-[15px] text-muted-foreground/75",
+                  expanded ? "line-clamp-4" : "line-clamp-2",
+                )}
+                title={preview ?? undefined}
+              >
+                {preview ?? "\u00a0"}
+              </span>
             </span>
           ) : null}
         </a>
@@ -1198,10 +1204,80 @@ function GroupSection({
 }
 
 // ---------------------------------------------------------------------------
+// Devices: a short chip under the harness icon names the machine a thread runs
+// on. Names become two characters ("M4 MacBook Pro" -> M4, "Aj's MacBook Pro"
+// -> AJ, "windows-desktop" -> WD) and each host gets its own color, assigned in
+// id order so two hosts never share one.
+
+const DEVICE_HUES = [210, 150, 30, 280, 340, 90, 185, 0];
+
+interface DeviceBadge {
+  label: string;
+  name: string;
+  hue: number;
+}
+
+function deviceLabel(name: string): string {
+  const words = name.split(/[\s\-_.]+/).filter(Boolean);
+  // A short model token with a digit (M4, M2) says the most.
+  const model = words.find((word) => /\d/.test(word) && word.length <= 3);
+  if (model) return model.toUpperCase();
+  // "Aj's MacBook Pro": the owner's name.
+  const owner = /^(.+?)['’]s$/i.exec(words[0] ?? "");
+  if (owner && owner[1]!.length >= 2) return owner[1]!.slice(0, 2).toUpperCase();
+  if (words.length >= 2) return (words[0]![0]! + words[1]![0]!).toUpperCase();
+  return (words[0] ?? "?").slice(0, 2).toUpperCase();
+}
+
+const DeviceContext = createContext<ReadonlyMap<string, DeviceBadge>>(new Map());
+
+function useDeviceBadges(threads: readonly PluginSidebarThread[]): ReadonlyMap<string, DeviceBadge> {
+  // A string key, so the map (and every row) only changes when hosts do.
+  const key = useMemo(() => {
+    const hosts = new Map<string, string>();
+    for (const thread of threads) if (thread.host) hosts.set(thread.host.id, thread.host.name);
+    return JSON.stringify([...hosts].sort(([a], [b]) => a.localeCompare(b)));
+  }, [threads]);
+  return useMemo(() => {
+    const hosts = JSON.parse(key) as [string, string][];
+    return new Map(
+      hosts.map(([id, name], index) => [
+        id,
+        { label: deviceLabel(name), name, hue: DEVICE_HUES[index % DEVICE_HUES.length]! },
+      ]),
+    );
+  }, [key]);
+}
+
+function DeviceChip({ hostId, className }: { hostId: string | null | undefined; className?: string }) {
+  const badges = useContext(DeviceContext);
+  const badge = hostId ? badges.get(hostId) : undefined;
+  if (!badge) return null;
+  return (
+    <span
+      role="img"
+      aria-label={`Runs on ${badge.name}`}
+      title={`Runs on ${badge.name}`}
+      className={cn(
+        "flex h-3 min-w-3 shrink-0 items-center justify-center rounded-[3px] px-[2px] font-sans text-[8px] font-semibold leading-none tracking-tight",
+        className,
+      )}
+      style={{
+        color: `hsl(${badge.hue} 60% 55%)`,
+        backgroundColor: `hsl(${badge.hue} 60% 55% / 0.14)`,
+      }}
+    >
+      {badge.label}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // The list
 
 function RecentThreadList({ activeThreadId, onNavigate }: PluginThreadListProps) {
   const { status, threads } = useSidebarThreads();
+  const devices = useDeviceBadges(threads);
   const [prefs, update] = usePrefs();
   const now = useMinuteTick();
   const partition = useMemo(() => partitionRows(threads, prefs), [threads, prefs]);
@@ -1243,6 +1319,7 @@ function RecentThreadList({ activeThreadId, onNavigate }: PluginThreadListProps)
   }
 
   return (
+    <DeviceContext.Provider value={devices}>
     <nav aria-label="Recent threads" className="flex min-h-0 flex-col pb-2 pt-1">
       {groups.map((group, index) => (
         <GroupSection
@@ -1262,6 +1339,7 @@ function RecentThreadList({ activeThreadId, onNavigate }: PluginThreadListProps)
         />
       ))}
     </nav>
+    </DeviceContext.Provider>
   );
 }
 

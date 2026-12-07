@@ -14,6 +14,7 @@ Threads are grouped by when they last did something: **Today**, **Yesterday**, *
 - On a Today thread, **All Today rows** sets the mode for the whole group and clears Today's per-row choices. Both are saved per window.
 - Double-click a thread's title to rename it in place. Enter or clicking away saves, Escape cancels, and an empty title hands naming back to bb. The menu's Rename uses the same inline field.
 - Older groups show one quieter line per thread.
+- A small two-letter chip names the device each thread runs on (`M4 MacBook Pro` → M4, `Aj’s MacBook Pro` → AJ, `windows-desktop` → WD), each device in its own color. It sits under the harness icon when the row has a second line, and beside it on one-line rows. Hover it for the full name.
 - Hovering a thread shows an archive button and its actions menu, as in bb's own list. Archive is bb's own action, with its confirmation for threads with sub-threads and its Undo.
 - This week, Earlier and Automations start closed. A closed group shows its count and the strongest status inside it, such as a failure or a question.
 
