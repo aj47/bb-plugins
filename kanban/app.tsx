@@ -6,11 +6,18 @@ import type { DragEvent, FormEvent } from "react";
 import { definePluginApp, useBbNavigate, useRealtime, useRealtimeConnectionState, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
 import { CLOSED, STATUS_NAMES, cardThreads, type Action, type Item, type Status } from "./statuses";
+import { cardProblems } from "./rules";
 import { createBoardSync } from "./sync";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
 const COLUMNS: Status[] = ["needs-you", "to-do", "doing", "blocked", "backlog", "done", "archived"];
+
+/**
+ * A move the board can't make yet: a blocked card needs to say what it waits
+ * on, and any other rule the card breaks in the new lane is listed.
+ */
+type MoveAsk = { id: string; lane: Status; problems?: string[] };
 
 function useBoard() {
   const rpc = useRpc<typeof rpcContract>();
@@ -107,6 +114,12 @@ function Card({
   onToggle,
   onEdit,
   onMove,
+  menuOpen,
+  onMenu,
+  ask,
+  onPick,
+  onWaitsOn,
+  onDismissAsk,
   onRun,
   onCustom,
   onThread,
@@ -116,12 +129,19 @@ function Card({
   onToggle: () => void;
   onEdit: () => void;
   onMove: (lane: Status) => void;
+  menuOpen: boolean;
+  onMenu: () => void;
+  ask: MoveAsk | null;
+  onPick: (lane: Status) => void;
+  onWaitsOn: (text: string) => void;
+  onDismissAsk: () => void;
   onRun: (n: number) => void;
   onCustom: (text: string) => void;
   onThread: (id: string) => void;
 }) {
   const [asking, setAsking] = useState(false);
   const [text, setText] = useState("");
+  const [waitsOn, setWaitsOn] = useState("");
   const closed = CLOSED.includes(item.lane);
   const threads = cardThreads(item);
   const thread = threads[0];
@@ -140,7 +160,10 @@ function Card({
       onClick={onToggle}
       className="group relative cursor-pointer rounded-lg bg-card px-3 py-2.5 text-sm"
     >
-      <div className="absolute right-1.5 top-1.5 hidden group-hover:flex pointer-coarse:right-0.5 pointer-coarse:top-0.5 pointer-coarse:flex">
+      <div className={cn("absolute right-1.5 top-1.5 hidden group-hover:flex pointer-coarse:right-0.5 pointer-coarse:top-0.5 pointer-coarse:flex", menuOpen && "flex")}>
+        <button type="button" title="Move to… (open a card, then press 1–7)" className={cn(quiet, menuOpen && "text-foreground")} onClick={(e) => (e.stopPropagation(), onMenu())}>
+          <Icon name="ArrowLeftRight" className={quietIcon} />
+        </button>
         {closed ? (
           <button type="button" title="Reopen" className={quiet} onClick={(e) => (e.stopPropagation(), onMove("to-do"))}>
             <Icon name="Undo2" className={quietIcon} />
@@ -157,11 +180,65 @@ function Card({
         )}
       </div>
       {item.tags?.length ? <div className="text-[11px] text-muted-foreground">{item.tags.join(" · ")}</div> : null}
-      <div className="pr-10 font-medium leading-snug pointer-coarse:pr-20">{item.title}</div>
+      <div className="pr-16 font-medium leading-snug pointer-coarse:pr-32">{item.title}</div>
       {item.lane === "blocked" && item.waitsOn ? (
         <div className="mt-0.5 text-xs text-muted-foreground">Waits on {item.waitsOn}</div>
       ) : item.why ? (
         <div className="mt-0.5 text-xs text-muted-foreground">{item.why}</div>
+      ) : null}
+      {menuOpen ? (
+        <div className="mt-2 flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
+          {COLUMNS.map((s, n) =>
+            s === item.lane ? null : (
+              <button
+                key={s}
+                type="button"
+                onClick={() => onPick(s)}
+                className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs text-foreground hover:bg-muted/60 pointer-coarse:py-2"
+              >
+                {STATUS_NAMES[s]}
+                <span className="text-[10px] text-muted-foreground pointer-coarse:hidden">{n + 1}</span>
+              </button>
+            ),
+          )}
+        </div>
+      ) : null}
+      {ask?.problems ? (
+        <div className="mt-2 rounded-md border border-border p-2 text-xs" onClick={(e) => e.stopPropagation()}>
+          <p className="text-muted-foreground">Can't move to {STATUS_NAMES[ask.lane]} yet:</p>
+          <ul className="mt-1 list-disc pl-4 text-destructive">
+            {ask.problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+          <div className="mt-1.5 flex gap-3">
+            <button type="button" onClick={onEdit} className="font-medium">
+              Edit card
+            </button>
+            <button type="button" onClick={onDismissAsk} className="text-muted-foreground hover:text-foreground">
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : ask ? (
+        <form
+          className="mt-2"
+          onClick={(e) => e.stopPropagation()}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (waitsOn.trim()) onWaitsOn(waitsOn.trim());
+          }}
+        >
+          <input
+            autoFocus
+            value={waitsOn}
+            onChange={(e) => setWaitsOn(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && onDismissAsk()}
+            placeholder="Blocked on what? Enter moves it."
+            aria-label="Waits on"
+            className={cn(field, "text-xs")}
+          />
+        </form>
       ) : null}
       {thread || !closed ? (
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -253,6 +330,8 @@ function BoardPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [over, setOver] = useState<Status | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [ask, setAsk] = useState<MoveAsk | null>(null);
   const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -266,16 +345,50 @@ function BoardPage() {
     event.preventDefault();
     if (title.trim()) call(rpc.call("item_add", { title: title.trim() }).then(() => setTitle("")));
   };
-  const setLane = (id: string, lane: Status) => {
-    setItems((prev) => prev?.map((i) => (i.id === id ? { ...i, lane } : i)) ?? prev);
-    call(rpc.call("item_update", { id, status: lane }));
+  const setLane = (id: string, lane: Status, patch: { waitsOn?: string } = {}) => {
+    setItems((prev) => prev?.map((i) => (i.id === id ? { ...i, ...patch, lane } : i)) ?? prev);
+    call(rpc.call("item_update", { id, status: lane, ...patch }));
   };
-  const move = (id: string, lane: Status) => {
+  const move = (id: string, lane: Status, patch: { waitsOn?: string } = {}) => {
     const from = items?.find((i) => i.id === id)?.lane;
     if (!from || from === lane) return;
-    setLane(id, lane);
+    setLane(id, lane, patch);
+    setMenuId(null);
+    setAsk(null);
     setToast({ text: `Moved to ${STATUS_NAMES[lane]}`, undo: () => (setLane(id, from), setToast(null)) });
   };
+  // Moves from the menu or the number keys. A move the server would refuse
+  // asks for what's missing on the card instead of failing after the fact.
+  const tryMove = (id: string, lane: Status, waitsOn?: string) => {
+    const item = items?.find((i) => i.id === id);
+    if (!item || item.lane === lane) return;
+    const next = waitsOn === undefined ? item.waitsOn : waitsOn;
+    if (lane === "blocked" && !next?.trim()) return setAsk({ id, lane });
+    const problems = cardProblems({ ...item, lane, waitsOn: next });
+    if (problems.length) return setAsk({ id, lane, problems });
+    move(id, lane, waitsOn === undefined ? {} : { waitsOn });
+  };
+  const tryMoveRef = useRef(tryMove);
+  tryMoveRef.current = tryMove;
+
+  // With a card open or its menu showing, 1–7 move it to that column (in board
+  // order, finished columns included) and Escape closes the menu.
+  const selected = menuId ?? openId;
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, select, [contenteditable='true']") || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Escape") return setMenuId(null), setAsk(null);
+      const n = Number(e.key);
+      if (Number.isInteger(n) && n >= 1 && n <= COLUMNS.length) {
+        e.preventDefault();
+        tryMoveRef.current(selected, COLUMNS[n - 1]);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
   const archiveAll = (ids: string[]) => {
     const setAll = (status: Status) => call(Promise.all(ids.map((id) => rpc.call("item_update", { id, status }))));
     setAll("archived");
@@ -357,8 +470,14 @@ function BoardPage() {
                         item={item}
                         open={openId === item.id}
                         onToggle={() => setOpenId((cur) => (cur === item.id ? null : item.id))}
-                        onEdit={() => setEditing(item.id)}
+                        onEdit={() => (setAsk(null), setEditing(item.id))}
                         onMove={(lane) => move(item.id, lane)}
+                        menuOpen={menuId === item.id}
+                        onMenu={() => (setAsk(null), setMenuId((cur) => (cur === item.id ? null : item.id)))}
+                        ask={ask?.id === item.id ? ask : null}
+                        onPick={(lane) => tryMove(item.id, lane)}
+                        onWaitsOn={(text) => tryMove(item.id, "blocked", text)}
+                        onDismissAsk={() => setAsk(null)}
                         onRun={(n) => runAction(item.id, n)}
                         onCustom={(text) =>
                           rpc.call("item_run_custom", { id: item.id, text }).then((r) => {
