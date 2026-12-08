@@ -402,7 +402,9 @@ function BoardPage() {
     event.preventDefault();
     setOver(null);
     const id = event.dataTransfer.getData("text/kanban-id");
-    if (id) move(id, lane);
+    // Same checks as the menu, so a refused drop says why on the card instead
+    // of snapping back with an error at the top of the board.
+    if (id) tryMove(id, lane);
   };
 
   const q = query.trim().toLowerCase();
