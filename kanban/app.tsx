@@ -1,6 +1,6 @@
-// Kanban page. Each card shows its tags, title, one line of why, and buttons
-// for the next step: a button starts a new thread with the full task prompt
-// (or archives the card). Click a card to read its note or edit it.
+// Kanban page. Each card shows its tags, title, one line of why, and one
+// button that opens the card's actions in a dropdown: picking one starts a new
+// thread with the full task prompt (or archives the card). Click a card to read its note or edit it.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent, FormEvent } from "react";
 import { definePluginApp, useBbNavigate, useRealtime, useRealtimeConnectionState, useRpc } from "@get-bb/plugin-sdk/app";
@@ -8,7 +8,7 @@ import type { rpcContract } from "./server";
 import { CLOSED, STATUS_NAMES, cardThreads, type Action, type Item, type Status } from "./statuses";
 import { cardProblems } from "./rules";
 import { createBoardSync } from "./sync";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
@@ -252,26 +252,32 @@ function Card({
               Open thread
             </button>
           ) : null}
-          {closed || started
-            ? null
-            : item.actions?.map((a, n) => (
-                <button
-                  key={n}
-                  type="button"
-                  title={a.archive ? "Archives the card" : "Starts a new thread with the full task"}
-                  onClick={(e) => (e.stopPropagation(), onRun(n))}
-                  className={cn(
-                    "rounded-md px-2 py-1 text-xs",
-                    a.recommended || (item.actions!.length === 1 && !a.archive) ? "bg-foreground text-background" : "border border-border text-foreground",
-                  )}
-                >
-                  {a.label}
-                </button>
-              ))}
           {closed || started ? null : (
-            <button type="button" onClick={(e) => (e.stopPropagation(), setAsking((v) => !v))} className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground">
-              Something else…
-            </button>
+            // The card's actions sit behind one button so the board stays scannable.
+            <div onClick={(e) => e.stopPropagation()}>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" title="Start a thread from this card" className="flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-foreground">
+                    <Icon name="Play" className="size-3" />
+                    {item.lane === "needs-you" ? "Choose" : "Next step"}
+                    {item.actions?.length ? <span className="text-muted-foreground">{item.actions.length}</span> : null}
+                    <Icon name="ChevronDown" className="size-3 text-muted-foreground" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-w-xs" mobileTitle={item.title} onCloseAutoFocus={(e) => e.preventDefault()}>
+                  {item.actions?.map((a, n) => (
+                    <DropdownMenuItem key={n} className="whitespace-normal" title={a.archive ? "Archives the card" : "Starts a new thread with the full task"} onSelect={() => onRun(n)}>
+                      <span className={cn(a.recommended && "font-medium")}>{a.label}</span>
+                      {a.recommended ? <DropdownMenuShortcut>Recommended</DropdownMenuShortcut> : null}
+                    </DropdownMenuItem>
+                  ))}
+                  {item.actions?.length ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuItem className="text-muted-foreground" onSelect={() => setAsking(true)}>
+                    Something else…
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           )}
         </div>
       ) : null}
