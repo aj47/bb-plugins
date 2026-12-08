@@ -9,7 +9,7 @@ bb's `thread.jump.1`–`9` shortcuts target sidebar rows in on-screen order. Thi
 Threads are grouped by when they last did something: **Today**, **Yesterday**, **This week** and **Earlier**, plus **Pinned** (when pinned threads are on top) and **Automations**. Click a group's name to open or close it.
 
 - Today shows each thread's title with the agent's latest message under it in smaller text, wrapped to at most two lines.
-- The three most recent idle threads in Today also show their suggested next steps (the `next-steps` block bb renders as buttons). Clicking one sends that line to the thread, the same as clicking it in the thread itself.
+- The three most recent idle threads in Today also show a Next steps button that opens their suggested next steps (the `next-steps` block) as a dropdown. Picking one sends that line to the thread, the same as clicking it in the thread itself.
 - Right-click any thread (or open its actions menu) and pick **This row** to set that one row to **Collapsed** (title only, one line), **Default** (two lines of the latest message, one line per next step) or **Expanded** (four wrapped lines of the latest message, two per next step). It stays until you pick another mode or **Same as group**. This works in older groups too, which are otherwise one line.
 - On a Today thread, **All Today rows** sets the mode for the whole group and clears Today's per-row choices. Both are saved per window.
 - Double-click a thread's title to rename it in place. Enter or clicking away saves, Escape cancels, and an empty title hands naming back to bb. The menu's Rename uses the same inline field.

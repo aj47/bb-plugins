@@ -597,7 +597,7 @@ function ThreadRow({
   showPreview: boolean;
   /** Older rows: one line and quieter text. */
   compact: boolean;
-  /** Show the latest message's suggested next steps as buttons. */
+  /** Show the latest message's suggested next steps behind a dropdown. */
   allowSteps: boolean;
   /** Four lines of preview and two per next step instead of two and one. */
   expanded: boolean;
@@ -840,27 +840,29 @@ function ThreadRow({
           ) : null}
         </a>
         {showSteps ? (
-          <div className="-mt-0.5 flex flex-col pb-1.5 pl-[30px] pr-2">
-            {steps.map((step) => (
-              <button
-                key={step}
-                type="button"
-                title={`Send to this thread: ${step}`}
-                onClick={() => sendStep(step)}
-                className={cn(
-                  "-ml-1.5 flex min-w-0 gap-1.5 rounded-md px-1.5 text-left text-[11.5px] text-muted-foreground/80 hover:bg-state-hover hover:text-foreground",
-                  expanded ? "items-start py-[3px] leading-4" : "h-[22px] items-center",
-                )}
-              >
-                <Icon
-                  name="CornerDownRight"
-                  fallback="ChevronRight"
-                  className={cn("size-3 shrink-0 opacity-50", expanded && "mt-0.5")}
-                  aria-hidden
-                />
-                <span className={cn("min-w-0", expanded ? "line-clamp-2 break-words" : "truncate")}>{step}</span>
-              </button>
-            ))}
+          // One quiet row that opens the suggestions, so the list stays short.
+          <div className="-mt-0.5 flex pb-1.5 pl-[30px] pr-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  title="Suggested next steps for this thread"
+                  className="-ml-1.5 flex h-[22px] min-w-0 items-center gap-1.5 rounded-md px-1.5 text-left text-[11.5px] text-muted-foreground/80 hover:bg-state-hover hover:text-foreground data-[state=open]:bg-state-hover data-[state=open]:text-foreground"
+                >
+                  <Icon name="CornerDownRight" fallback="ChevronRight" className="size-3 shrink-0 opacity-50" aria-hidden />
+                  <span>Next steps</span>
+                  <span className="opacity-60">{steps.length}</span>
+                  <Icon name="ChevronDown" className="size-3 shrink-0 opacity-50" aria-hidden />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="max-w-xs" mobileTitle={thread.displayTitle}>
+                {steps.map((step) => (
+                  <DropdownMenuItem key={step} className="whitespace-normal" title={`Send to this thread: ${step}`} onSelect={() => sendStep(step)}>
+                    {step}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         ) : null}
         {editing ? (
