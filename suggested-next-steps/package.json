@@ -8,7 +8,7 @@
   },
   "bb": {
     "name": "Suggested Next Steps",
-    "description": "Agents end replies with suggested next steps, shown as one-click buttons.",
+    "description": "Agents end replies with suggested next steps, shown behind one Next steps button.",
     "branding": {
       "icon": "Sparkles"
     },
