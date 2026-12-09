@@ -7,7 +7,7 @@ Plugins for [bb](https://getbb.app), the agentic IDE.
 | [handoff](handoff) | Hand off from any message to a new thread on any agent, model or workspace, with a link back to that message. |
 | [media](media) | Show local images, videos and audio inline in chat with a `::media{file="..."}` directive, and long-press any chat image on a phone to save it. |
 | [open-in-chrome](open-in-chrome) | Open HTTP(S) links clicked in bb in Google Chrome instead of the in-app browser. |
-| [open-in-finder](open-in-finder) | Make Finder the default app for the workspace Open button. |
+| [open-in-finder](open-in-finder) | An Assets button and panel listing every file a thread shared, with Open, Quick Look, Reveal in Finder and one Finder folder for them all; `bb assets` for agents; Finder as the workspace Open button default. |
 | [grok-usage](grok-usage) | Show Grok Build / SuperGrok weekly quota in Settings → Usage limits. |
 | [model-favorites](model-favorites) | Keep favorite agent models with nicknames, so the voice can start threads on "my fast model" or "my favorite". |
 | [streamer-mode](streamer-mode) | Mask email addresses across the bb UI, including the usage menu, so they are safe to show on stream. |
