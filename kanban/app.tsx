@@ -12,7 +12,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
-const COLUMNS: Status[] = ["needs-you", "to-do", "doing", "blocked", "backlog", "done", "archived"];
+// Statuses a card can be moved to, in menu and number-key order.
+const MOVE_TARGETS: Status[] = ["needs-you", "to-do", "doing", "blocked", "backlog", "done", "archived"];
+// Board columns. Needs-you cards sit at the top of To-do, marked, so the
+// choices and the next work read as one queue.
+const COLUMNS: Status[] = ["to-do", "doing", "blocked", "backlog", "done", "archived"];
+const columnOf = (lane: Status): Status => (lane === "needs-you" ? "to-do" : lane);
 
 /**
  * A move the board can't make yet: a blocked card needs to say what it waits
@@ -170,7 +175,7 @@ function Card({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-40" mobileTitle="Move to">
             <DropdownMenuLabel>Move to</DropdownMenuLabel>
-            {COLUMNS.map((s, n) =>
+            {MOVE_TARGETS.map((s, n) =>
               s === item.lane ? null : (
                 <DropdownMenuItem key={s} onSelect={() => onPick(s)}>
                   {STATUS_NAMES[s]}
@@ -195,7 +200,12 @@ function Card({
           </button>
         )}
       </div>
-      {item.tags?.length ? <div className="text-[11px] text-muted-foreground">{item.tags.join(" · ")}</div> : null}
+      {item.lane === "needs-you" || item.tags?.length ? (
+        <div className="text-[11px] text-muted-foreground">
+          {item.lane === "needs-you" ? <span className="font-medium text-amber-600 dark:text-amber-400">Needs you{item.tags?.length ? " · " : ""}</span> : null}
+          {item.tags?.join(" · ")}
+        </div>
+      ) : null}
       <div className="pr-16 font-medium leading-snug pointer-coarse:pr-32">{item.title}</div>
       {item.lane === "blocked" && item.waitsOn ? (
         <div className="mt-0.5 text-xs text-muted-foreground">Waits on {item.waitsOn}</div>
@@ -376,8 +386,8 @@ function BoardPage() {
   const tryMoveRef = useRef(tryMove);
   tryMoveRef.current = tryMove;
 
-  // With a card open or its menu showing, 1–7 move it to that column (in board
-  // order, finished columns included) and Escape closes the menu.
+  // With a card open or its menu showing, 1–7 move it to that status (in the Move to menu
+  // order, finished ones included) and Escape closes the menu.
   const selected = menuId ?? openId;
   useEffect(() => {
     if (!selected) return;
@@ -386,9 +396,9 @@ function BoardPage() {
       if (t?.closest("input, textarea, select, [contenteditable='true']") || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "Escape") return setMenuId(null), setAsk(null);
       const n = Number(e.key);
-      if (Number.isInteger(n) && n >= 1 && n <= COLUMNS.length) {
+      if (Number.isInteger(n) && n >= 1 && n <= MOVE_TARGETS.length) {
         e.preventDefault();
-        tryMoveRef.current(selected, COLUMNS[n - 1]);
+        tryMoveRef.current(selected, MOVE_TARGETS[n - 1]);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -408,6 +418,8 @@ function BoardPage() {
     event.preventDefault();
     setOver(null);
     const id = event.dataTransfer.getData("text/kanban-id");
+    // A needs-you card dropped back into To-do stays a needs-you card.
+    if (columnOf(items?.find((i) => i.id === id)?.lane ?? lane) === lane) return;
     // Same checks as the menu, so a refused drop says why on the card instead
     // of snapping back with an error at the top of the board.
     if (id) tryMove(id, lane);
@@ -438,8 +450,9 @@ function BoardPage() {
         <div className="flex min-h-0 flex-1 snap-x gap-4 overflow-x-auto px-4 pb-4 md:px-5">
           {columns.map((s) => {
             const group = items
-              .filter((i) => i.lane === s && (!q || `${i.title} ${i.why ?? ""} ${(i.tags ?? []).join(" ")} ${i.note}`.toLowerCase().includes(q)))
-              .sort((a, b) => b.updated.localeCompare(a.updated));
+              .filter((i) => columnOf(i.lane) === s && (!q || `${i.title} ${i.why ?? ""} ${(i.tags ?? []).join(" ")} ${i.note}`.toLowerCase().includes(q)))
+              .sort((a, b) => Number(b.lane === "needs-you") - Number(a.lane === "needs-you") || b.updated.localeCompare(a.updated));
+            const needsYou = group.filter((i) => i.lane === "needs-you").length;
             return (
               <section
                 key={s}
@@ -451,6 +464,7 @@ function BoardPage() {
                 <h2 className="flex items-baseline gap-2 px-1 pb-2 text-sm font-medium">
                   {STATUS_NAMES[s]}
                   <span className="text-xs font-normal text-muted-foreground">{group.length}</span>
+                  {needsYou ? <span className="text-xs font-normal text-amber-600 dark:text-amber-400">{needsYou} need you</span> : null}
                   {s === "done" && group.length ? (
                     <button type="button" onClick={() => archiveAll(group.map((i) => i.id))} className="ml-auto text-xs font-normal text-muted-foreground hover:text-foreground">
                       Archive all

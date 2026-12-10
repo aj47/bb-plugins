@@ -5,7 +5,7 @@ One board for all work, with fixed statuses: `needs-you` (choices waiting on you
 Every card has a short title, a one-line why, 1-3 tags and action buttons. Each button starts a new bb thread with a self-contained prompt (or archives the card), and the card moves to Doing. The rules in `rules.ts` are enforced on every write, from the CLI and the page; `bb kanban lint` lists old cards that break them. A quick add from a page becomes an `inbox` card whose action asks an agent to write the full ticket.
 
 - `bb kanban` command for agents and terminals: `ls`, `show`, `add`, `mv`, `set`, `done`, `archive`, `rm`, `statuses`, `path`. Run `bb kanban --help`.
-- A **Kanban** page in the BB sidebar: status columns, drag a card to move it, use the ✓ and archive buttons on each card (or Archive all in Done), click a card to edit its title, note and status, search, and an **Open thread** button on every card with a related thread: one started from the card, or else one its note, why or action prompts mention. Opening a card lists all of them.
+- A **Kanban** page in the BB sidebar: status columns (needs-you cards sit marked at the top of To-do), drag a card to move it, use the ✓ and archive buttons on each card (or Archive all in Done), click a card to edit its title, note and status, search, and an **Open thread** button on every card with a related thread: one started from the card, or else one its note, why or action prompts mention. Opening a card lists all of them.
 - A `kanban` skill that tells agents how to use the command.
 
 ## Storage
