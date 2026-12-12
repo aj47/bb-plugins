@@ -1,3 +1,3 @@
-Agents end each reply with two to four suggested follow-ups, shown as buttons under the message. One click sends a suggestion as your next message. Option-click puts it in the composer so you can edit it first.
+Agents end each reply with two to four suggested follow-ups, shown as buttons under the message. Clicking a suggestion puts it in the composer and sends it after a 3-second countdown. To stop it, click Cancel, press Esc, click the suggestion again or start typing. Option-click puts it in the composer without sending.
 
-Turn the `enabled` setting off to stop agents adding suggestions.
+Turn the `enabled` setting off to stop agents adding suggestions. Turn `autoSend` off to make a click only fill the composer, or change the countdown with `autoSendDelaySeconds` (0 sends immediately).

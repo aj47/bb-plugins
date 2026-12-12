@@ -20,6 +20,19 @@ export default async function plugin(bb: BbPluginApi) {
       label: "Ask agents for suggested next steps",
       default: true,
     },
+    // Read by app.tsx through useSettings; no reload needed.
+    autoSend: {
+      type: "boolean",
+      label: "Auto-send a clicked suggestion after a countdown",
+      description: "Off: clicking a suggestion only puts it in the composer.",
+      default: true,
+    },
+    autoSendDelaySeconds: {
+      type: "number",
+      label: "Countdown before auto-send (seconds)",
+      description: "0 sends immediately. Capped at 30.",
+      default: 3,
+    },
   });
   const { enabled } = await settings.get();
 
