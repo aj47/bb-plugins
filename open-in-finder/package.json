@@ -8,7 +8,7 @@
   },
   "bb": {
     "name": "Open in Finder",
-    "description": "Lists every file a thread shared, with Open, Quick Look, Reveal in Finder and one Finder folder for them all; makes Finder the default for the workspace Open button.",
+    "description": "Lists every file a thread shared, with Open, Quick Look, Reveal in Finder and one Finder folder for them all; opens clicked PDFs in the default app; makes Finder the default for the workspace Open button.",
     "branding": {
       "icon": "FolderOpen"
     },

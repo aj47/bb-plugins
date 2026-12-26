@@ -5,11 +5,21 @@
 //    list every local file the thread shared, each with Open, Quick Look,
 //    Reveal in Finder and Copy path, plus "Show all in Finder", which opens
 //    one Finder folder linking every asset.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { definePluginApp, useRpc, type ExperimentalThreadTabProps } from "@get-bb/plugin-sdk/app";
+// 3. A clicked PDF opens in the Mac's default app instead of a side panel tab.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  definePluginApp,
+  experimental_useAppPanel,
+  useRpc,
+  type ExperimentalPanelController,
+  type ExperimentalThreadTabProps,
+  type PluginAppBuilder,
+  type PluginFileOpenerProps,
+} from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
+import { fileUrl, openedByGesture, showsFile, type Gesture } from "./gesture";
 import type { Asset, rpcContract } from "./server";
 
 // bb keeps the workspace Open button's default target in this client-local
@@ -375,7 +385,122 @@ function useAssetCounts({ threadIds }: { threadIds: readonly string[] }): Readon
   return counts;
 }
 
+// The focused surface's side panel, captured from the thread action below:
+// content scripts have no panel of their own.
+let focusedPanel: ExperimentalPanelController | null = null;
+let gesture: Gesture | null = null;
+
+function isMacDesktop(): boolean {
+  return "bbDesktop" in window && navigator.userAgent.includes("Macintosh");
+}
+
+// bb's own PDF viewer is a plugin too, so while this opener is the pick,
+// `Original` cannot show PDFs. Load the file into the browser's viewer the way
+// the bundled one does.
+function PdfViewer({ path, source, Original }: PluginFileOpenerProps) {
+  const url = fileUrl(path, source);
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    const abort = new AbortController();
+    let created: string | null = null;
+    setBlobUrl(null);
+    setError(null);
+    (async () => {
+      const response = await fetch(url, { credentials: "same-origin", signal: abort.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      // Never frame another type, such as HTML, on bb's origin.
+      if (response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/pdf") {
+        throw new Error("the file is not a PDF");
+      }
+      const blob = await response.blob();
+      if (abort.signal.aborted) return;
+      created = URL.createObjectURL(blob);
+      setBlobUrl(created);
+    })().catch((cause) => {
+      if (!abort.signal.aborted) setError(message(cause));
+    });
+    return () => {
+      abort.abort();
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [url]);
+  if (!url) return <Original />;
+  if (error) return <div className="p-4 text-sm text-muted-foreground">Couldn't load this PDF: {error}</div>;
+  if (!blobUrl) return <div className="p-4 text-sm text-muted-foreground">Loading PDF…</div>;
+  return <iframe src={blobUrl} title={path} className="block h-full w-full border-0" />;
+}
+
+// bb reuses one instance when switching between tabs of the same opener, so key
+// it by file: each PDF decides for itself where to open.
+function PdfOpener(props: PluginFileOpenerProps) {
+  return <PdfTab key={`${props.source.kind}:${props.path}`} {...props} />;
+}
+
+function PdfTab(props: PluginFileOpenerProps) {
+  const { path, source } = props;
+  const rpc = useRpc<typeof rpcContract>();
+  const panel = experimental_useAppPanel();
+  // Decided once, on the mount that the click caused.
+  const [before] = useState(() => (openedByGesture(gesture, path, Date.now()) ? gesture : null));
+  const [inBb, setInBb] = useState(before === null);
+  const started = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!before || started.current) return;
+    started.current = true;
+    rpc
+      .call("openPdf", {
+        path,
+        kind: source.kind,
+        threadId: source.threadId,
+        environmentId: source.environmentId,
+        hostId: source.experimental_hostId ?? null,
+      })
+      .then(
+        ({ opened }) => {
+          if (!opened) return setInBb(true);
+          const tab = panel.getTabs().tabs.find((t) => showsFile(t, path));
+          if (!tab || !panel.closeTab(tab.key)) return setInBb(true);
+          // Put the side panel back as it was before the click.
+          if (before.panel && !before.panel.open) panel.close();
+          else if (before.panel?.selectedKey) panel.selectTab(before.panel.selectedKey);
+        },
+        (cause) => {
+          setInBb(true);
+          toast.error(`Couldn't open the PDF in its app: ${message(cause)}`);
+        },
+      );
+  }, [before, panel, path, rpc, source]);
+
+  return inBb ? <PdfViewer {...props} /> : null;
+}
+
+function registerPdfOpener(app: PluginAppBuilder) {
+  app.contentScripts.register({
+    id: "panel-before-gesture",
+    mount({ signal }) {
+      const record = () => {
+        gesture = { at: Date.now(), panel: focusedPanel?.getTabs() ?? null };
+      };
+      window.addEventListener("click", record, { capture: true, signal });
+      window.addEventListener("keydown", record, { capture: true, signal });
+    },
+  });
+
+  app.slots.fileOpener({
+    id: "default-app",
+    title: "default app",
+    extensions: ["pdf"],
+    component: PdfOpener,
+  });
+}
+
 export default definePluginApp((app) => {
+  // Phones and browsers cannot open this Mac's apps; they keep bb's PDF viewer.
+  if (isMacDesktop()) registerPdfOpener(app);
+
   app.contentScripts.register({
     id: "prefer-finder",
     mount() {
@@ -402,6 +527,7 @@ export default definePluginApp((app) => {
     placement: "header",
     useData: useAssetCounts,
     item: ({ thread, data, experimental_panel }) => {
+      focusedPanel = experimental_panel;
       const count = data.get(thread.id) ?? 0;
       if (count === 0) return null;
       return {

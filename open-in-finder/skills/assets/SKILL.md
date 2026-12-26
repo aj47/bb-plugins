@@ -17,6 +17,8 @@ Only files and folders that exist on this Mac are listed.
 
 Threads with assets show an **Assets N** button in the thread header. It opens the Assets panel tab: each row has Open (default app), Quick Look, Reveal in Finder and Copy path; double-click opens, clicking the thumbnail Quick Looks. The toolbar has **Show all in Finder** (one Finder window of symlinks to every listed file, so space bar Quick Look and arrow keys browse them all), **Quick Look all** and **Open in Preview** for images and PDFs.
 
+Clicking a PDF anywhere in the bb Mac app opens it in the Mac's default PDF app, not in a side panel tab. PDFs opened with `bb thread open`, PDFs on another machine, and PDFs on phones or in a browser show in bb. To view one in bb, right-click its link and choose Open with; to turn this off for every PDF, set the pdf opener in Settings → Files → File openers.
+
 ## CLI
 
 The thread defaults to the current one.

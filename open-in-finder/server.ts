@@ -18,6 +18,7 @@ import {
   type BbPluginApi,
 } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { resolvePdf } from "./pdf.ts";
 import { refsFromEvent, type AssetSource, type RawEvent } from "./extract.ts";
 
 const KINDS: Record<string, AssetKind> = {};
@@ -64,6 +65,20 @@ export const rpcContract = defineRpcContract({
       })
       .strict(),
     output: z.object({ ok: z.boolean(), folder: z.string().optional() }),
+  },
+  openPdf: {
+    input: z
+      .object({
+        path: z.string().min(1).max(4096),
+        kind: z.enum(["host", "thread-storage", "workspace"]),
+        threadId: z.string().nullable(),
+        environmentId: z.string().nullable(),
+        hostId: z.string().nullable(),
+      })
+      .strict(),
+    // False when bb should show its own preview: the file is on another
+    // machine, or its folder cannot be resolved.
+    output: z.object({ opened: z.boolean() }),
   },
   thumbs: {
     input: z.object({ threadId, paths: paths.max(40) }).strict(),
@@ -331,6 +346,24 @@ export default async function plugin(bb: BbPluginApi) {
     },
     async act({ threadId: id, action, paths: requested }) {
       return act(id, action, requested);
+    },
+    async openPdf({ path: file, kind, threadId: id, environmentId, hostId }) {
+      const env = environmentId ? await bb.sdk.environments.get({ environmentId }) : null;
+      const { primaryHostId } = await bb.sdk.system.config();
+      const fileHost = hostId ?? env?.hostId ?? primaryHostId;
+      if (fileHost !== primaryHostId) return { opened: false };
+      let root: string | null = null;
+      if (kind === "workspace") {
+        if (!env?.path) return { opened: false };
+        root = env.path;
+      } else if (kind === "thread-storage") {
+        if (!id) return { opened: false };
+        root = (await bb.sdk.threads.storagePaths({ threadId: id, includeFiles: "true", includeDirectories: "false", limit: "1" })).storageRootPath;
+      }
+      const pdf = resolvePdf(root, file);
+      if (!pdf || !(await stat(pdf).catch(() => null))?.isFile()) return { opened: false };
+      await run("open", ["--", pdf]);
+      return { opened: true };
     },
     async thumbs({ threadId: id, paths: requested }) {
       const assets = (await allowed(id, requested)).filter((a) => a.kind !== "folder");
