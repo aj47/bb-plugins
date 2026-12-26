@@ -58,6 +58,10 @@
     {
       "name": "message-rail",
       "source": "./message-rail"
+    },
+    {
+      "name": "recall",
+      "source": "./recall"
     }
   ]
 }

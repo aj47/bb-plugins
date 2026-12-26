@@ -17,6 +17,7 @@ Plugins for [bb](https://getbb.app), the agentic IDE.
 | [read-aloud](read-aloud) | Read agent replies aloud, per thread or one message at a time, on desktop and in the bb voice Android app. |
 | [message-rail](message-rail) | Codex-style ticks beside the chat, one per user message: hover to preview, click or Mod+Alt+Up/Down to jump. |
 | [recent-threads](recent-threads) | A sidebar thread list grouped by recent activity, with the latest message and one-click next steps, so Cmd+1…9 jump to your most recent threads. |
+| [recall](recall) | Agents search all your past threads and saved notes, in every project, before work that has history. Adds `bb recall`. |
 
 ## Install
 
@@ -35,6 +36,7 @@ bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin sugge
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin read-aloud
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin kanban
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin recent-threads
+bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin recall
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin message-rail
 ```
 

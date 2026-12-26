@@ -1,0 +1,25 @@
+{
+  "name": "bb-plugin-recall",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Search every bb thread and saved agent note, and have agents do it by default.",
+  "engines": { "bb": ">=0.50", "bbPluginSdk": ">=0.6.157" },
+  "bb": {
+    "name": "Recall",
+    "description": "Agents search all your past threads and saved notes, in every project, before starting work that has history. Adds `bb recall`.",
+    "branding": { "icon": "Search" },
+    "server": "./server.ts",
+    "skills": []
+  },
+  "scripts": { "test": "vitest run", "typecheck": "tsc --noEmit" },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "0.6.255",
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.0.0",
+    "better-sqlite3": "^12.0.0",
+    "cron-parser": "^5.5.0",
+    "hono": "^4.11.9",
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.1"
+  }
+}
