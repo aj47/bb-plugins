@@ -62,6 +62,10 @@
     {
       "name": "recall",
       "source": "./recall"
+    },
+    {
+      "name": "what-needs-me",
+      "source": "./what-needs-me"
     }
   ]
 }

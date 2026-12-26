@@ -18,6 +18,7 @@ Plugins for [bb](https://getbb.app), the agentic IDE.
 | [message-rail](message-rail) | Codex-style ticks beside the chat, one per user message: hover to preview, click or Mod+Alt+Up/Down to jump. |
 | [recent-threads](recent-threads) | A sidebar thread list grouped by recent activity, with the latest message and one-click next steps, so Cmd+1…9 jump to your most recent threads. |
 | [recall](recall) | Agents search all your past threads and saved notes, in every project, before work that has history. Adds `bb recall`. |
+| [what-needs-me](what-needs-me) | A button on the New thread screen that starts a thread working through everything waiting on you, three decisions at a time. |
 
 ## Install
 
@@ -38,6 +39,7 @@ bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin kanba
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin recent-threads
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin recall
 bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin message-rail
+bb plugin install git:https://github.com/aj47/bb-plugins.git@main --plugin what-needs-me
 ```
 
 `fork-and-agents` is deprecated in favor of `handoff` and no longer maintained. Its directory stays for existing installs.
