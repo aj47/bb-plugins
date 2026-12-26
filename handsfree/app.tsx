@@ -427,7 +427,7 @@ function VoiceSettings() {
 
   const save = useCallback(async () => {
     try {
-      await rpc.call("settings.save", { mode, liveVoice: voice, openaiApiKey: key || undefined });
+      await rpc.call("settings.save", { mode, liveVoice: voice, ...(key.trim() ? { openaiApiKey: key.trim() } : {}) });
       composer.experimental_closePopup();
     } catch (e: any) {
       setError(e?.message ?? String(e));

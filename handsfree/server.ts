@@ -6,6 +6,7 @@
 import { DEFAULT_PREFS, LIVE_VOICES, negotiateWithOpenAI } from "@aj47/bb-voice-core";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { registerParakeet } from "./parakeet";
 
 const TRANSCRIPT_LIMIT = 400; // entries kept per thread; well under the 256KB kv cap
 export const TRANSCRIPT_CHANNEL = "transcript";
@@ -43,12 +44,13 @@ export const rpcContract = defineRpcContract({
 });
 
 export default async function plugin(bb: BbPluginApi) {
+  registerParakeet(bb);
   const settings = bb.settings.define({
     mode: {
       type: "select",
       label: "Voice mode",
       options: ["live", "classic"],
-      experimental_optionLabels: { live: "GPT-Live (OpenAI)", classic: "Free (bb transcription + system voice)" },
+      experimental_optionLabels: { live: "GPT-Live (OpenAI)", classic: "Free (bb voice transcription + system voice)" },
       default: DEFAULT_PREFS.mode,
     },
     openaiApiKey: { type: "string", label: "OpenAI API key (GPT-Live)", secret: true },
