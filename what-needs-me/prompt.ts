@@ -1,44 +1,48 @@
-// The prompt the button sends, and how today's limits are placed in it.
+// The prompt the button sends, and how the note typed beside it is placed in it.
 
-/** Where today's limits go. A line holding it is dropped when there are none. */
-export const TODAY = "{today}";
+/** Where the note goes. A line holding it is dropped when there is no note. */
+export const NOTE = "{note}";
+/** `{today}` is the slot's name from 0.1.0, still honoured in saved prompts. */
+const SLOT = /\{(?:note|today)\}/;
 
 export const DEFAULT_PROMPT = `What needs me? Get me through it fast.
 
-Today: ${TODAY} (Ignore anything here whose date has passed.)
+For this session: ${NOTE}
 
-Look at the kanban board, threads that stopped on a question to me, and anything due in the next 7 days. Leave out anything I've already answered in another thread.
+Look for anything waiting on me: threads that stopped on a question or an approval, finished work I haven't reviewed, and anything due in the next 7 days. Check whichever task boards, trackers, inboxes and calendars you can already reach, and skip the ones you can't. Leave out anything I've already answered in another thread.
 
-Show me the 3 most urgent decisions, numbered so I can answer them all in one message. Only check that those 3 are still true before you reply. Check the rest once I've answered.
+Show me the 3 most urgent decisions, numbered so I can answer them all in one message. Only check that those 3 are still true before you reply. Check the rest once I've answered. If fewer than 3 are waiting, show only those. If nothing is, say so.
 
 For each one, give me:
 - the decision in one sentence, and what happens if I ignore it
 - your pick and why, then one or two other options
-- the image, video or draft itself, here in the chat
+- the thing I'm deciding on, here in the chat: the draft, image, diff or link
 
-Only suggest things I can actually do today. Finish your part before you ask me, and tell me up front if I'll need to sign in, pay or film.
+Only suggest things I can actually do now. Finish your part before you ask me, and tell me up front if I'll need to sign in, pay or do something away from the computer.
 
-When I answer, start on all of it, then show the next 3 in the same reply. You have my OK to start threads for longer jobs, run cards with \`bb kanban run\`, and send my answers to the threads that asked.
+When I answer, start on all of it, then show the next 3 in the same reply. You have my OK to start threads for longer jobs and to send my answers to the threads that asked.
 
-"Next" means skip, never yes. Add my answers and skips to the card's note, keeping what's already there, so no other thread asks again. "Do better" means a different idea, not a reworded one.
+"Next" means skip, never yes. Record my answers and skips where each item is tracked, keeping what's already there, so no other thread asks again.
 
-Post, send, delete or spend $20 or more only if I picked an option that says so.
+Publish, send, merge, delete or spend money only if I picked an option that says so.
 
-After the decisions, give me filming, sign-ins and forms as one list. Then tell me the one thing most worth my next hour.`;
+After the decisions, list anything only I can do, such as sign-ins and forms. Then tell me the one thing most worth my next hour.`;
 
-/** Fills today's limits into the template; a blank template means the default. */
-export function buildPrompt(template: string, today: string): string {
+/** Fills the note into the template; a blank template means the default. */
+export function buildPrompt(template: string, note: string): string {
   const source = template.trim() === "" ? DEFAULT_PROMPT : template.trim();
-  const limits = today.trim().replace(/\s+/g, " ");
-  if (limits !== "") {
-    return source.includes(TODAY)
-      ? source.replaceAll(TODAY, () => limits)
-      : `${source}\n\nToday: ${limits}`;
+  const filled = note.trim().replace(/\s+/g, " ");
+  if (filled !== "") {
+    return SLOT.test(source)
+      ? source.replace(new RegExp(SLOT, "g"), () => filled)
+      : `${source}\n\nFor this session: ${filled}`;
   }
-  return source
+  const kept = source
     .split("\n")
-    .filter((line) => !line.includes(TODAY))
+    .filter((line) => !SLOT.test(line))
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+  // A one-line prompt with the slot in it would otherwise send nothing.
+  return kept === "" ? source.replace(new RegExp(SLOT, "g"), "").trim() : kept;
 }

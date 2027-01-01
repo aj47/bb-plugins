@@ -12,32 +12,24 @@ afterEach(() => {
 async function setup(options: Record<string, unknown> = {}) {
   const app = await loadPluginApp(() => import("./app"));
   return renderSlot(app.homepageSections[0]!, { projectId: null }, {
-    settings: { today: "30 minutes", prompt: "Go. Today: {today}" },
-    rpc: { saveToday: (input: { today: string }) => ({ today: input.today }) },
+    settings: { prompt: "Go. {note}" },
     ...options,
   } as never);
 }
 
 describe("the button", () => {
-  it("shows the saved limits and is ready to press", async () => {
+  it("starts with an empty note and is ready to press", async () => {
     await setup();
-    expect((screen.getByLabelText("Today's limits") as HTMLInputElement).value).toBe("30 minutes");
+    expect((screen.getByLabelText("Note for this thread") as HTMLInputElement).value).toBe("");
     expect((screen.getByRole("button", { name: /What needs me/ }) as HTMLButtonElement).disabled).toBe(false);
   });
-  it("saves edited limits when the field loses focus", async () => {
+  it("sends once, then clears the note and the composer", async () => {
     const slot = await setup();
-    const field = screen.getByLabelText("Today's limits");
-    fireEvent.change(field, { target: { value: "10 minutes" } });
-    fireEvent.blur(field);
-    await waitFor(() => expect(JSON.stringify(slot.inspection.rpcCalls)).toContain("10 minutes"));
-  });
-  it("sends once, saves the edited limits and leaves the composer empty", async () => {
-    const slot = await setup();
-    const field = screen.getByLabelText("Today's limits");
+    const field = screen.getByLabelText("Note for this thread") as HTMLInputElement;
     fireEvent.change(field, { target: { value: "5 minutes" } });
     fireEvent.click(screen.getByRole("button", { name: /What needs me/ }));
     await waitFor(() => expect(slot.inspection.composer.submits).toHaveLength(1));
-    expect(JSON.stringify(slot.inspection.rpcCalls)).toContain("5 minutes");
+    await waitFor(() => expect(field.value).toBe(""));
     expect(slot.inspection.composer.text).toBe("");
   });
   it("puts back a half-typed message after sending", async () => {
@@ -48,12 +40,15 @@ describe("the button", () => {
   });
   it("puts back the message and says why when sending is blocked", async () => {
     const slot = await setup({ composer: { text: "half-typed idea", submittingBlockedReason: "Pick a model first." } });
+    const field = screen.getByLabelText("Note for this thread") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "5 minutes" } });
     vi.useFakeTimers();
     fireEvent.click(screen.getByRole("button", { name: /What needs me/ }));
     await act(() => vi.advanceTimersByTimeAsync(READY_TIMEOUT_MS + 100));
     vi.useRealTimers();
     expect(slot.inspection.experimental_errorToasts).toHaveLength(1);
     expect(slot.inspection.composer.submits).toHaveLength(0);
+    expect(field.value).toBe("5 minutes");
     expect(slot.inspection.composer.text).toBe("half-typed idea");
   });
 });
@@ -67,7 +62,7 @@ describe("the phone banner", () => {
     }));
     const app = await loadPluginApp(() => import("./app"));
     const customization = app.composerCustomizations[0]!;
-    renderSlot(customization.banners![0]! as never, {}, { settings: { today: "", prompt: "Go" } } as never);
+    renderSlot(customization.banners![0]! as never, {}, { settings: { prompt: "Go" } } as never);
     return customization;
   }
   it("shows the button on a phone, on the New thread screen only", async () => {

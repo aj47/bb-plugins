@@ -7,16 +7,14 @@
 // On phone-sized screens bb puts homepage sections below its whole Recent list,
 // out of sight. There the same controls sit in a banner above the composer, and
 // the buried section is hidden.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { KeyboardEvent } from "react";
 import {
   definePluginApp,
   experimental_showErrorToast as showErrorToast,
   useComposer,
-  useRpc,
   useSettings,
 } from "@get-bb/plugin-sdk/app";
-import type { rpcContract } from "./server";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
@@ -28,36 +26,20 @@ const text = (value: unknown) => (typeof value === "string" ? value : "");
 
 function WhatNeedsMe() {
   const composer = useComposer();
-  const rpc = useRpc<typeof rpcContract>();
   const { values, isLoading } = useSettings();
-  const saved = text(values?.today);
-  // null: nothing typed here since the last save, so show the saved value.
-  const [edited, setEdited] = useState<string | null>(null);
+  // For one press only. A saved note goes stale and steers later threads wrong.
+  const [note, setNote] = useState("");
   const [starting, setStarting] = useState(false);
-  const today = edited ?? saved;
-
-  useEffect(() => {
-    if (edited !== null && edited.trim() === saved) setEdited(null);
-  }, [saved]);
-
-  async function saveToday() {
-    if (edited === null || edited.trim() === saved) return;
-    try {
-      await rpc.call("saveToday", { today: edited });
-    } catch (error) {
-      showErrorToast({ error, fallbackMessage: "Couldn't save today's limits" });
-    }
-  }
 
   async function start() {
     if (starting || isLoading) return;
     setStarting(true);
-    void saveToday();
     const typed = composer.isEmpty ? null : composer.draft;
     try {
-      composer.replace({ text: buildPrompt(text(values?.prompt), today), mentions: [], attachments: [] });
+      composer.replace({ text: buildPrompt(text(values?.prompt), note), mentions: [], attachments: [] });
       await whenReady(composer);
       await composer.submit();
+      setNote("");
     } catch (error) {
       if (typed === null) composer.replace({ text: "", mentions: [], attachments: [] });
       showErrorToast({ error, fallbackMessage: "Couldn't start the thread" });
@@ -80,14 +62,13 @@ function WhatNeedsMe() {
         {starting ? "Starting…" : "What needs me?"}
       </Button>
       <Input
-        value={today}
+        value={note}
         maxLength={500}
         disabled={isLoading}
-        aria-label="Today's limits"
+        aria-label="Note for this thread"
         className="min-w-0 flex-1"
-        placeholder="Today's limits, like: 30 minutes, can't film"
-        onChange={(event) => setEdited(event.target.value)}
-        onBlur={() => void saveToday()}
+        placeholder="Optional: I have 30 minutes, work only"
+        onChange={(event) => setNote(event.target.value)}
         onKeyDown={onKeyDown}
       />
     </div>
